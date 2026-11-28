@@ -35,12 +35,12 @@ public sealed class SyncService(
         }
     }
 
-    /// <summary>Runs the daily sync when today's has not started yet. Returns null when it is not due.</summary>
+    /// <summary>Runs the sync when one of today's times has passed without a run since. Returns null when none is due.</summary>
     public async Task<SyncRun?> RunDailyIfDueAsync(ITransactionFeed feed, CancellationToken cancellationToken)
     {
         var last = await LastRunAsync(feed.Name, cancellationToken);
         var lastStarted = last is null ? (DateTimeOffset?)null : clock.ToLocal(last.StartedAt);
-        if (!IsDailyDue(clock.Now, lastStarted, settings.DailySyncAt))
+        if (!settings.DailySyncAt.Any(slot => IsDailyDue(clock.Now, lastStarted, slot)))
         {
             return null;
         }

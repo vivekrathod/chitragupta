@@ -43,7 +43,9 @@ public static class TrackerServices
             SyncWindowDays = options.SimpleFin.WindowDays,
             FirstSyncWindowDays = options.SimpleFin.FirstWindowDays,
             MinutesBetweenSyncs = options.SimpleFin.MinutesBetweenSyncs,
-            DailySyncAt = options.SimpleFin.DailyAt,
+            DailySyncAt = options.SimpleFin.AgainAt is { } again
+                ? [options.SimpleFin.DailyAt, again]
+                : [options.SimpleFin.DailyAt],
             NudgeDaysBefore = options.Reminders.NudgeDaysBefore,
             BalanceNudgeDaysBefore = options.Reminders.BalanceNudgeDaysBefore,
             DigestDay = options.Reminders.DigestDay,

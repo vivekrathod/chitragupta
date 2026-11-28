@@ -60,6 +60,12 @@ public sealed class SimpleFinOptions
 
     public TimeOnly DailyAt { get; set; } = new(5, 17);
 
+    /// <summary>
+    /// A second sync later the same day. The Bridge refreshes each bank about once a day at an
+    /// hour of its own, so one morning sync can show a posting almost a day late. Empty turns it off.
+    /// </summary>
+    public TimeOnly? AgainAt { get; set; } = new(17, 17);
+
     public int WindowDays { get; set; } = 14;
 
     public int FirstWindowDays { get; set; } = 45;

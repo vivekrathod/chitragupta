@@ -229,12 +229,16 @@ public class SyncTests
     }
 
     [Fact]
-    public async Task The_daily_sync_runs_once_a_day_after_its_time()
+    public async Task The_daily_sync_runs_once_after_each_of_its_times()
     {
         await using var tracker = await Tracker.StartAsync("2026-11-25 04:00");
 
         Assert.Null(await tracker.Sync.RunDailyIfDueAsync(tracker.Feed, Ct));
         tracker.Clock.Set("2026-11-25 05:20");
+        Assert.NotNull(await tracker.Sync.RunDailyIfDueAsync(tracker.Feed, Ct));
+        tracker.Clock.Set("2026-11-25 12:00");
+        Assert.Null(await tracker.Sync.RunDailyIfDueAsync(tracker.Feed, Ct));
+        tracker.Clock.Set("2026-11-25 17:20");
         Assert.NotNull(await tracker.Sync.RunDailyIfDueAsync(tracker.Feed, Ct));
         tracker.Clock.Set("2026-11-25 18:00");
         Assert.Null(await tracker.Sync.RunDailyIfDueAsync(tracker.Feed, Ct));

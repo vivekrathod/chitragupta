@@ -18,7 +18,8 @@ public sealed record TrackerSettings
     /// <summary>The Bridge disables a token after about 24 requests a day, so "sync now" is rationed.</summary>
     public int MinutesBetweenSyncs { get; init; } = 120;
 
-    public TimeOnly DailySyncAt { get; init; } = new(5, 17);
+    /// <summary>The times of day the feed is pulled. Each stays far inside the Bridge's daily allowance.</summary>
+    public IReadOnlyList<TimeOnly> DailySyncAt { get; init; } = [new(5, 17), new(17, 17)];
 
     public int ExpiringSoonDays { get; init; } = 14;
 

@@ -10,7 +10,7 @@ account of every deed.
 Issuers do not publish a "benefits used" feed, so usage is inferred. When a benefit is
 used, the issuer posts a statement credit on the card a few days later. The service
 pulls transactions from a [SimpleFIN Bridge](https://beta-bridge.simplefin.org/)
-connection once a day, matches credits against a catalog of each card's benefits, and
+connection twice a day, matches credits against a catalog of each card's benefits, and
 allocates them to the right benefit period. Benefits that never reach the statement
 are marked used with one tap.
 
@@ -200,6 +200,7 @@ Everything is under the `Chitragupta` section (`Chitragupta__Name` as an environ
 | `CatalogPath` | none | A catalog file to use exactly as it is: no refresh, no corrections |
 | `SimpleFin:AccessUrlFile` | none | File holding the access URL |
 | `SimpleFin:DailyAt` | `05:17` | When the daily sync runs |
+| `SimpleFin:AgainAt` | `17:17` | A second sync the same day, because the Bridge refreshes each bank at its own hour; empty turns it off |
 | `SimpleFin:WindowDays` | `14` | Days each sync asks for, overlapping the last |
 | `SimpleFin:MinutesBetweenSyncs` | `120` | Spacing enforced on "sync now" |
 | `Reminders:NudgeDaysBefore` | `7, 2` | Days before a period ends |
