@@ -3,6 +3,10 @@
         <span class="soon-symbol @(Period.Status == "Used" ? "complete" : Period.Status == "PartlyUsed" ? "partial" : "")" aria-hidden="true">@(Period.Status == "Used" ? "✓" : Period.Status == "PartlyUsed" ? "◐" : "○")</span>
         <span class="soon-benefit-main">
             <strong>@Period.BenefitName</strong>
+            @if (Period.BenefitId == "chase-sapphire-reserve:doordash-grocery" && Period.Amount == 20m)
+            {
+                <span class="muted">Two $10 promos, on separate orders</span>
+            }
             <span class="muted">@(Period.Status == "Used" ? "Used" : Period.Status == "PartlyUsed" ? "Partly used" : "Not used") · Ends @Format.Day(Period.End)</span>
         </span>
         <span class="soon-benefit-side">
