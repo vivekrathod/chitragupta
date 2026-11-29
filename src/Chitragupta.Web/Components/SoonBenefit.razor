@@ -8,11 +8,17 @@
         <span class="soon-benefit-side">
             @if (Period.Status == "Used")
             {
+                @if (ShowDoorDashAmount)
+                {
+                    <span>@Format.Money(Period.Amount) total</span>
+                }
                 <span class="chip done">Used</span>
             }
             else
             {
-                <span>@(Period.HasDollarValue ? $"{Format.Money(Period.Remaining)} left" : "To use")</span>
+                <span>@(ShowDoorDashAmount && Period.Status == "PartlyUsed"
+                    ? $"{Format.Money(Period.Remaining)} of {Format.Money(Period.Amount)} left"
+                    : Period.HasDollarValue ? $"{Format.Money(Period.Remaining)} left" : "To use")</span>
                 <span class="chip @(Period.DaysLeft <= 2 ? "now" : Period.DaysLeft <= 7 ? "soon" : "")">@Format.DaysLeft(Period.DaysLeft)</span>
             }
         </span>
@@ -40,4 +46,7 @@
     [Parameter, EditorRequired] public PeriodDto Period { get; set; } = null!;
     [Parameter] public EventCallback OnChanged { get; set; }
     private bool _open;
+    private bool ShowDoorDashAmount => Period.HasDollarValue
+        && Period.BenefitId.StartsWith("chase-", StringComparison.Ordinal)
+        && Period.BenefitId.Contains(":doordash-", StringComparison.Ordinal);
 }

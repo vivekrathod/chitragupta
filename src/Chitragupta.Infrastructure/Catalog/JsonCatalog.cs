@@ -14,7 +14,7 @@ internal sealed class JsonCatalog : ICatalog
     private readonly Dictionary<string, IReadOnlyList<string>> _aliases = [];
     private readonly List<MatchRule> _rules = [];
 
-    public JsonCatalog(CatalogFile file)
+    public JsonCatalog(CatalogFile file, bool clarifySourceLabels = false)
     {
         IgnoreKeywords = file.IgnoreKeywords.ToArray();
 
@@ -28,8 +28,9 @@ internal sealed class JsonCatalog : ICatalog
                 _aliases.Add(product.Id, product.Aliases);
             }
 
-            foreach (var benefit in product.Benefits)
+            foreach (var entry in product.Benefits)
             {
+                var benefit = clarifySourceLabels ? ClarifyDoorDash(entry) : entry;
                 var definition = new BenefitDefinition(
                     benefit.Id,
                     product.Id,
@@ -61,6 +62,30 @@ internal sealed class JsonCatalog : ICatalog
         }
     }
 
+    // Clarify the source's generic titles without changing benefit IDs, which tie them to recorded use.
+    private static CatalogBenefit ClarifyDoorDash(CatalogBenefit benefit) => benefit switch
+    {
+        { Id: "chase-sapphire-reserve:doordash-restaurant", Name: "DoorDash $15 promo" }
+            when benefit.Notes?.Contains("any qualifying DoorDash order", StringComparison.OrdinalIgnoreCase) == true
+            => benefit with { Name = "DoorDash Any-Order Promo" },
+        { Id: "chase-sapphire-reserve:doordash-grocery", Name: "DoorDash grocery" }
+            => benefit with
+            {
+                Name = "DoorDash Non-Restaurant Promos",
+                Notes = benefit.Notes?.Contains("one restaurant promo plus two $10 non-restaurant promos", StringComparison.Ordinal) == true
+                    ? "Two $10 promos each calendar month on separate orders from eligible grocery, convenience, retail, or other non-restaurant merchants. Activate DashPass with this card and select a promo at DoorDash checkout. Unused promos do not roll over."
+                    : benefit.Notes,
+            },
+        { Id: "chase-sapphire-reserve-business:doordash-promos", Name: "DoorDash promos" }
+            when benefit.Notes?.Contains("$5 restaurant promo + two $10 non-restaurant promos", StringComparison.Ordinal) == true
+            => benefit with { Name = "DoorDash Restaurant & Non-Restaurant Promos" },
+        { Name: "DoorDash promo" } when benefit.Id.StartsWith("chase-", StringComparison.Ordinal)
+            && benefit.Id.EndsWith(":doordash-promo", StringComparison.Ordinal)
+            && benefit.Notes?.Contains("non-restaurant DoorDash order", StringComparison.OrdinalIgnoreCase) == true
+            => benefit with { Name = "DoorDash Non-Restaurant Promo" },
+        _ => benefit,
+    };
+
     public IReadOnlyList<CardProduct> Products => _products.Values.ToArray();
 
     public IReadOnlyList<MatchRule> Rules => _rules;
@@ -81,7 +106,7 @@ internal sealed class JsonCatalog : ICatalog
     public IReadOnlyList<string> AliasesOf(string productId) => _aliases.GetValueOrDefault(productId) ?? [];
 
     /// <summary>The catalog shipped inside the app, with this project's corrections applied.</summary>
-    public static JsonCatalog BuiltIn() => new(CatalogOverrides.BuiltIn().Apply(CatalogFile.BuiltIn()).Catalog);
+    public static JsonCatalog BuiltIn() => new(CatalogOverrides.BuiltIn().Apply(CatalogFile.BuiltIn()).Catalog, clarifySourceLabels: true);
 
     /// <summary>A catalog file on disk, taken exactly as it is.</summary>
     public static JsonCatalog Load(string path)

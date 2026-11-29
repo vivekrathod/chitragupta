@@ -136,6 +136,26 @@ public class CatalogTests
         Assert.Equal(new DateOnly(2027, 1, 24), inflight.Lifetime.Start);
     }
 
+    [Theory]
+    [InlineData("chase-sapphire-reserve:doordash-restaurant", "DoorDash Any-Order Promo", "any qualifying DoorDash order")]
+    [InlineData("chase-sapphire-reserve:doordash-grocery", "DoorDash Non-Restaurant Promos", "separate orders")]
+    [InlineData("chase-sapphire-preferred:doordash-promo", "DoorDash Non-Restaurant Promo", "non-restaurant DoorDash order")]
+    [InlineData("chase-freedom-flex:doordash-promo", "DoorDash Non-Restaurant Promo", "non-restaurant DoorDash order")]
+    [InlineData("chase-sapphire-reserve-business:doordash-promos", "DoorDash Restaurant & Non-Restaurant Promos", "$5 restaurant promo")]
+    public void DoorDash_labels_explain_eligibility_without_changing_the_benefit(string id, string name, string detail)
+    {
+        var shipped = CatalogFile.BuiltIn();
+        var original = new JsonCatalog(shipped).FindBenefit(id)!;
+        var catalog = JsonCatalog.BuiltIn();
+        var benefit = catalog.FindBenefit(id)!;
+
+        Assert.Equal(name, benefit.Name);
+        Assert.Contains(detail, catalog.NotesOf(id));
+        Assert.Equal(original.Terms, benefit.Terms);
+        Assert.Equal(original.Detection, benefit.Detection);
+        Assert.Equal(original.LastDay, benefit.LastDay);
+    }
+
     [Fact]
     public void A_card_the_catalog_does_not_know_can_still_be_added()
     {

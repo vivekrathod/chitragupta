@@ -65,7 +65,7 @@ public sealed class LiveCatalog : ICatalog
         if (!string.IsNullOrWhiteSpace(options.CatalogPath))
         {
             using var stream = File.OpenRead(options.CatalogPath);
-            return new LiveCatalog(Build(CatalogFile.Read(stream), CatalogOverrides.None), CatalogOverrides.None, null, null);
+            return new LiveCatalog(Build(CatalogFile.Read(stream), CatalogOverrides.None, clarifySourceLabels: false), CatalogOverrides.None, null, null);
         }
 
         return Open(options.CatalogSourceFile, CatalogOverrides.BuiltIn());
@@ -119,10 +119,10 @@ public sealed class LiveCatalog : ICatalog
 
     internal void RecordFailure(DateTimeOffset at, string problem) => _attempt = new Attempt(at, problem);
 
-    private static Loaded Build(CatalogFile source, CatalogOverrides overrides)
+    private static Loaded Build(CatalogFile source, CatalogOverrides overrides, bool clarifySourceLabels = true)
     {
         var (corrected, flags) = overrides.Apply(source);
-        return new Loaded(source, new JsonCatalog(corrected), flags);
+        return new Loaded(source, new JsonCatalog(corrected, clarifySourceLabels), flags);
     }
 
     private sealed record Loaded(CatalogFile Source, JsonCatalog Catalog, IReadOnlyList<string> Flags);
