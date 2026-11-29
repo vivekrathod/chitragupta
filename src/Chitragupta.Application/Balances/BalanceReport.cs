@@ -17,6 +17,9 @@ public sealed record BalanceReport(
 {
     public string? ErrorCode { get; init; }
 
+    /// <summary>United's shared miles pool, not part of the member's personal miles.</summary>
+    public ReportedBalance? PooledBalance { get; init; }
+
     public bool Retryable { get; init; }
 
     /// <summary>False when the automation declined without signing in.</summary>

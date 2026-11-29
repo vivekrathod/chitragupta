@@ -35,30 +35,47 @@ public sealed class SyncService(
         }
     }
 
-    /// <summary>Runs the sync when one of today's times has passed without a run since. Returns null when none is due.</summary>
+    /// <summary>Uses elapsed-time polling when configured, otherwise the daily slots.</summary>
     public async Task<SyncRun?> RunDailyIfDueAsync(ITransactionFeed feed, CancellationToken cancellationToken)
     {
-        var last = await LastRunAsync(feed.Name, cancellationToken);
-        var lastStarted = last is null ? (DateTimeOffset?)null : clock.ToLocal(last.StartedAt);
-        if (!settings.DailySyncAt.Any(slot => IsDailyDue(clock.Now, lastStarted, slot)))
+        await _oneAtATime.WaitAsync(cancellationToken);
+        try
         {
-            return null;
+            var last = await LastRunAsync(feed.Name, cancellationToken);
+            var due = settings.PollIntervalMinutes > 0
+                ? last is null || clock.Now - last.StartedAt >= TimeSpan.FromMinutes(
+                    Math.Max(60, Math.Max(settings.PollIntervalMinutes, settings.MinutesBetweenSyncs)))
+                : settings.DailySyncAt.Any(slot => IsDailyDue(
+                    clock.Now, last is null ? null : clock.ToLocal(last.StartedAt), slot));
+            return due
+                ? await RunLockedAsync(feed, await NextWindowAsync(feed.Name, cancellationToken), null, cancellationToken)
+                : null;
         }
-
-        return await RunAsync(feed, await NextWindowAsync(feed.Name, cancellationToken), null, cancellationToken);
+        finally
+        {
+            _oneAtATime.Release();
+        }
     }
 
     /// <summary>"Sync now". Refused while the previous request is too recent; the result says when to retry.</summary>
     public async Task<(SyncRun? Run, DateTimeOffset? RetryAfter)> RunNowAsync(
         ITransactionFeed feed, CancellationToken cancellationToken)
     {
-        var retryAfter = await NextManualSyncAsync(feed.Name, cancellationToken);
-        if (retryAfter is not null)
+        await _oneAtATime.WaitAsync(cancellationToken);
+        try
         {
-            return (null, retryAfter);
-        }
+            var retryAfter = await NextManualSyncAsync(feed.Name, cancellationToken);
+            if (retryAfter is not null)
+            {
+                return (null, retryAfter);
+            }
 
-        return (await RunAsync(feed, await NextWindowAsync(feed.Name, cancellationToken), null, cancellationToken), null);
+            return (await RunLockedAsync(feed, await NextWindowAsync(feed.Name, cancellationToken), null, cancellationToken), null);
+        }
+        finally
+        {
+            _oneAtATime.Release();
+        }
     }
 
     /// <summary>When "sync now" is next allowed, or null when it is allowed already.</summary>

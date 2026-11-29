@@ -63,17 +63,25 @@ public sealed class BalanceService(ITrackerStore store, IBalanceReportParser par
         var owner = Owners.Find(people, report.Owner);
         var recorded = false;
 
-        if (owner is not null && report.Balance is { } reading)
+        if (owner is not null)
         {
-            // The same person and program keep one spelling, the first one seen.
-            var known = await FindAsync(owner.Id, report.Program, cancellationToken);
-            if (known is null || reading.AsOf > known.AsOf)
+            foreach (var (program, reading) in new[]
             {
-                await store.AddBalanceAsync(
-                    new ProgramBalance(
-                        owner.Id, known?.Program ?? report.Program, reading.Amount, reading.AsOf, BalanceSource.Automation, reading.ExpiresOn),
-                    cancellationToken);
-                recorded = true;
+                (report.Program, report.Balance),
+                ("United MileagePlus Pool", report.PooledBalance),
+            })
+            {
+                if (reading is null) continue;
+                // The shared pool is its own balance; never add it to the member's miles.
+                var known = await FindAsync(owner.Id, program, cancellationToken);
+                if (known is null || reading.AsOf > known.AsOf)
+                {
+                    await store.AddBalanceAsync(
+                        new ProgramBalance(
+                            owner.Id, known?.Program ?? program, reading.Amount, reading.AsOf, BalanceSource.Automation, reading.ExpiresOn),
+                        cancellationToken);
+                    recorded = true;
+                }
             }
         }
 

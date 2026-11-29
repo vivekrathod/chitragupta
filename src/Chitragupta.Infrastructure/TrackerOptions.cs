@@ -66,6 +66,9 @@ public sealed class SimpleFinOptions
     /// </summary>
     public TimeOnly? AgainAt { get; set; } = new(17, 17);
 
+    // When set, elapsed-time polling replaces the daily slot.
+    public int PollIntervalMinutes { get; set; }
+
     public int WindowDays { get; set; } = 14;
 
     public int FirstWindowDays { get; set; } = 45;
@@ -112,6 +115,9 @@ public sealed class UdaanOptions
 
     /// <summary>A file holding the service's token, as "udaan token --copy-to" writes it.</summary>
     public string? TokenFile { get; set; }
+
+    /// <summary>The single Udaan account whose shared United pool is shown under its owner. Other members still show personal miles.</summary>
+    public string? PoolAccount { get; set; }
 }
 
 public sealed class BalanceCheckOptions

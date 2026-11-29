@@ -43,6 +43,7 @@ public static class TrackerServices
             SyncWindowDays = options.SimpleFin.WindowDays,
             FirstSyncWindowDays = options.SimpleFin.FirstWindowDays,
             MinutesBetweenSyncs = options.SimpleFin.MinutesBetweenSyncs,
+            PollIntervalMinutes = options.SimpleFin.PollIntervalMinutes,
             DailySyncAt = options.SimpleFin.AgainAt is { } again
                 ? [options.SimpleFin.DailyAt, again]
                 : [options.SimpleFin.DailyAt],
@@ -65,7 +66,7 @@ public static class TrackerServices
         services.AddSingleton<ITrackerStore, SqliteTrackerStore>();
 
         services.AddSingleton<IStatementParser, CsvStatementParser>();
-        services.AddSingleton<IBalanceReportParser, UdaanBalanceParser>();
+        services.AddSingleton<IBalanceReportParser>(_ => new UdaanBalanceParser(options.Udaan.PoolAccount));
         services.AddSingleton(new SimpleFinAccess(options.SimpleFin.AccessUrlFile));
         services.AddHttpClient<SimpleFinFeed>(http => http.Timeout = TimeSpan.FromMinutes(2));
         services.AddSingleton<ITransactionFeed>(provider => provider.GetRequiredService<SimpleFinFeed>());

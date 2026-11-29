@@ -21,6 +21,9 @@ public sealed record TrackerSettings
     /// <summary>The times of day the feed is pulled. Each stays far inside the Bridge's daily allowance.</summary>
     public IReadOnlyList<TimeOnly> DailySyncAt { get; init; } = [new(5, 17), new(17, 17)];
 
+    /// <summary>When positive, elapsed-time polling replaces the daily slots.</summary>
+    public int PollIntervalMinutes { get; init; }
+
     public int ExpiringSoonDays { get; init; } = 14;
 
     public IReadOnlyList<int> NudgeDaysBefore { get; init; } = [7, 2];

@@ -43,6 +43,38 @@ public class BalanceTests
     }
 
     [Fact]
+    public async Task United_pool_is_separate_from_personal_miles_and_is_not_zeroed_when_unavailable()
+    {
+        await using var tracker = await Tracker.StartAsync("2026-11-27 10:00", poolAccount: "alex-united");
+        await tracker.PersonAsync("Alex");
+        var withPool = Udaan.Ok("alex-united", "united", "alex", 1200, "2026-11-26T12:00:00+00:00")
+            .Replace("\"pqp\": 0", "\"pqp\": 0, \"pooled_miles\": 9876");
+        Assert.True(Assert.Single(await tracker.Balances.ImportAsync(withPool, Ct)).Recorded);
+        var balances = (await tracker.Queries.GetBalancesAsync(Ct)).Balances;
+        Assert.Equal([("United MileagePlus", 1200L), ("United MileagePlus Pool", 9876L)],
+            balances.OrderBy(b => b.Program).Select(b => (b.Program, b.Amount)));
+        Assert.Single((await tracker.Queries.GetBalancesAsync(Ct)).Checks);
+        Assert.False(Assert.Single(await tracker.Balances.ImportAsync(withPool, Ct)).Recorded);
+
+        var missingPool = Udaan.Ok("alex-united", "united", "alex", 1300, "2026-11-27T12:00:00+00:00")
+            .Replace("\"pqp\": 0", "\"pqp\": 0, \"pooled_miles\": null");
+        await tracker.Balances.ImportAsync(missingPool, Ct);
+        balances = (await tracker.Queries.GetBalancesAsync(Ct)).Balances;
+        Assert.Equal([("United MileagePlus", 1300L), ("United MileagePlus Pool", 9876L)],
+            balances.OrderBy(b => b.Program).Select(b => (b.Program, b.Amount)));
+
+        await tracker.PersonAsync("Sam");
+        var samePoolFromAnotherMember = Udaan.Ok("sam-united", "united", "sam", 500, "2026-11-27T13:00:00+00:00")
+            .Replace("\"pqp\": 0", "\"pqp\": 0, \"pooled_miles\": 9876");
+        await tracker.Balances.ImportAsync(samePoolFromAnotherMember, Ct);
+        balances = (await tracker.Queries.GetBalancesAsync(Ct)).Balances;
+        Assert.Equal(1, balances.Count(b => b.Program == "United MileagePlus Pool"));
+        Assert.Equal([("Alex", "United MileagePlus Pool", 9876L), ("Sam", "United MileagePlus", 500L)],
+            balances.Where(b => b.Program == "United MileagePlus Pool" || b.PersonName == "Sam")
+                .OrderBy(b => b.PersonName).Select(b => (b.PersonName, b.Program, b.Amount)));
+    }
+
+    [Fact]
     public async Task The_newest_reading_is_the_balance_whatever_order_they_arrive_in()
     {
         await using var tracker = await Tracker.StartAsync("2026-11-27 10:00");

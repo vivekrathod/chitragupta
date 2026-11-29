@@ -229,6 +229,35 @@ public class SyncTests
     }
 
     [Fact]
+    public async Task Polling_replaces_daily_slot_and_counts_manual_attempts()
+    {
+        await using var tracker = await Tracker.StartAsync("2026-11-25 04:59", pollMinutes: 120);
+        Assert.NotNull(await tracker.Sync.RunDailyIfDueAsync(tracker.Feed, Ct));
+        tracker.Clock.Advance(TimeSpan.FromMinutes(119)); // past the old daily slot
+        Assert.Null(await tracker.Sync.RunDailyIfDueAsync(tracker.Feed, Ct));
+        tracker.Clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.NotNull((await tracker.Sync.RunNowAsync(tracker.Feed, Ct)).Run);
+        Assert.Null(await tracker.Sync.RunDailyIfDueAsync(tracker.Feed, Ct));
+        tracker.Clock.Advance(TimeSpan.FromHours(2));
+        Assert.NotNull(await tracker.Sync.RunDailyIfDueAsync(tracker.Feed, Ct));
+        Assert.Equal(3, tracker.Feed.Requests.Count);
+    }
+
+    [Fact]
+    public async Task Polling_ignores_the_late_afternoon_slot_until_the_interval_elapses()
+    {
+        await using var tracker = await Tracker.StartAsync("2026-11-25 16:59", pollMinutes: 120);
+        Assert.NotNull(await tracker.Sync.RunDailyIfDueAsync(tracker.Feed, Ct));
+        tracker.Clock.Set("2026-11-25 17:20");
+        Assert.Null(await tracker.Sync.RunDailyIfDueAsync(tracker.Feed, Ct));
+        tracker.Clock.Set("2026-11-25 18:58");
+        Assert.Null(await tracker.Sync.RunDailyIfDueAsync(tracker.Feed, Ct));
+        tracker.Clock.Set("2026-11-25 18:59");
+        Assert.NotNull(await tracker.Sync.RunDailyIfDueAsync(tracker.Feed, Ct));
+        Assert.Equal(2, tracker.Feed.Requests.Count);
+    }
+
+    [Fact]
     public async Task The_daily_sync_runs_once_after_each_of_its_times()
     {
         await using var tracker = await Tracker.StartAsync("2026-11-25 04:00");

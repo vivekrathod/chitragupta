@@ -183,7 +183,10 @@ while only one person has it; an owner nobody goes by waits on the Points screen
 creates a person. Sending the same result again changes nothing.
 
 Programs udaan knows that the tracker can read: American AAdvantage, Alaska Atmos Rewards
-and United MileagePlus. Miles that lapse show on the Soon screen once they are inside its
+and United MileagePlus. United's personal miles and shared pool are separate balances;
+set `Udaan:PoolAccount` to the single member account that represents the pool so it
+appears once rather than once per member. Missing pool data does not mean zero.
+Miles that lapse show on the Soon screen once they are inside its
 window, and reminders go out 90 and 30 days before.
 
 ### Settings
@@ -199,8 +202,9 @@ Everything is under the `Chitragupta` section (`Chitragupta__Name` as an environ
 | `Catalog:SourceUrl` | the community dataset | Where the catalog's source is downloaded from |
 | `CatalogPath` | none | A catalog file to use exactly as it is: no refresh, no corrections |
 | `SimpleFin:AccessUrlFile` | none | File holding the access URL |
-| `SimpleFin:DailyAt` | `05:17` | When the daily sync runs |
-| `SimpleFin:AgainAt` | `17:17` | A second sync the same day, because the Bridge refreshes each bank at its own hour; empty turns it off |
+| `SimpleFin:DailyAt` | `05:17` | When the morning sync runs if interval polling is off |
+| `SimpleFin:AgainAt` | `17:17` | A second sync the same day if interval polling is off, because the Bridge refreshes each bank at its own hour; empty turns it off |
+| `SimpleFin:PollIntervalMinutes` | `0` (off) | When positive, replaces both daily slots. Polls on the next worker tick after this many minutes since the last feed attempt (including manual attempts); minimum 60 minutes and never shorter than `MinutesBetweenSyncs`. |
 | `SimpleFin:WindowDays` | `14` | Days each sync asks for, overlapping the last |
 | `SimpleFin:MinutesBetweenSyncs` | `120` | Spacing enforced on "sync now" |
 | `Reminders:NudgeDaysBefore` | `7, 2` | Days before a period ends |
@@ -211,6 +215,7 @@ Everything is under the `Chitragupta` section (`Chitragupta__Name` as an environ
 | `Gmail:TokenFile` | `gmail-token.json` in the data folder | Where the approval to send is kept; reminders go this way while it exists |
 | `Smtp:Host`, `Port`, `User`, `PasswordFile`, `From` | none | Reminders by SMTP |
 | `Udaan:Url`, `TokenFile` | none | Where `udaan serve` answers, and the file holding its token |
+| `Udaan:PoolAccount` | none | The one Udaan account whose United pooled miles appear under its owner; avoids counting the shared pool for each member |
 | `Balances:DailyAt` | `12:30` | From when each account is checked once a day |
 | `Balances:SignInsPerDay` | `2` | The most sign-ins tried for one account in a day |
 | `Balances:RetryAfterHours` | `4` | How long the one retry of the day waits |

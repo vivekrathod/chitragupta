@@ -13,7 +13,7 @@ namespace Chitragupta.Infrastructure.Balances;
 /// keys, which number in a result is the balance, how it words a failure, and what a person
 /// can do about each kind.
 /// </summary>
-internal sealed class UdaanBalanceParser : IBalanceReportParser
+internal sealed class UdaanBalanceParser(string? poolAccount = null) : IBalanceReportParser
 {
     private const int LongestProblem = 300;
     private const int LongestTrail = 16_000;
@@ -53,7 +53,7 @@ internal sealed class UdaanBalanceParser : IBalanceReportParser
         }
     }
 
-    private static BalanceReport Read(JsonElement result)
+    private BalanceReport Read(JsonElement result)
     {
         var account = Text(result, "account");
         if (result.ValueKind != JsonValueKind.Object || account is null)
@@ -98,6 +98,11 @@ internal sealed class UdaanBalanceParser : IBalanceReportParser
 
         return new BalanceReport(account, owner, program.Name, status, problem, checkedAt, reading)
         {
+            PooledBalance = key.Equals("united", StringComparison.OrdinalIgnoreCase)
+                && account.Equals(poolAccount, StringComparison.Ordinal)
+                && good is { } united
+                    ? Reading(united, new ProgramShape("United MileagePlus Pool", "pooled_miles", null))
+                    : null,
             ErrorCode = code,
             Retryable = status != BalanceCheckStatus.Ok && Flag(result, "retryable") == true,
             // Results from before udaan said so were all real sign-ins.

@@ -55,6 +55,29 @@ public class UdaanBalanceParserTests
     }
 
     [Fact]
+    public void Reads_the_pool_as_a_separate_optional_united_reading()
+    {
+        var parser = new UdaanBalanceParser("alex-united");
+        var report = Assert.Single(parser.Parse("""
+            { "account": "alex-united", "program": "united", "owner": "alex", "ok": true, "status": "ok",
+              "checked_at": "2026-11-27T16:52:38+00:00", "balance": { "miles": 1200, "pooled_miles": 9876 } }
+            """));
+        Assert.Equal(1200, report.Balance?.Amount);
+        Assert.Equal(new ReportedBalance(9876, null, DateTimeOffset.Parse("2026-11-27T16:52:38Z")), report.PooledBalance);
+        var missing = Assert.Single(parser.Parse("""
+            { "account": "alex-united", "program": "united", "owner": "alex", "ok": true, "status": "ok",
+              "checked_at": "2026-11-27T16:52:38+00:00", "balance": { "miles": 1200, "pooled_miles": null } }
+            """));
+        Assert.Null(missing.PooledBalance);
+        var otherMember = Assert.Single(parser.Parse("""
+            { "account": "sam-united", "program": "united", "owner": "sam", "ok": true, "status": "ok",
+              "checked_at": "2026-11-27T16:52:38+00:00", "balance": { "miles": 500, "pooled_miles": 9876 } }
+            """));
+        Assert.Equal(500, otherMember.Balance?.Amount);
+        Assert.Null(otherMember.PooledBalance);
+    }
+
+    [Fact]
     public void Reads_every_result_of_a_check_of_all_accounts()
     {
         var reports = _parser.Parse("""
