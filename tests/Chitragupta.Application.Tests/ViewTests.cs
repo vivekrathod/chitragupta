@@ -37,6 +37,28 @@ public class ViewTests
     }
 
     [Fact]
+    public async Task Soon_groups_current_benefits_by_card_and_keeps_used_periods_visible()
+    {
+        await using var tracker = await Tracker.StartAsync("2026-11-25 10:00");
+        await tracker.CardAsync(person: "Alex", transactions: Posted("t1", "2026-11-09", 4, "AMEX DINING CREDIT"));
+        await tracker.CardAsync(person: "Sam", accountId: "acct-2", accountName: "Gold Card (5678)");
+        var sam = (await tracker.Queries.GetCardsAsync(Ct)).Single(card => card.PersonName == "Sam");
+        var uber = (await tracker.Store.GetPeriodsAsync(sam.Id, Ct))
+            .Single(period => period.BenefitId == TestCatalog.Uber && period.Range.Contains(tracker.Clock.Today));
+        await tracker.Usage.MarkUsedAsync(uber.Id, null, null, Ct);
+
+        var groups = await tracker.Queries.GetSoonAsync(7, Ct);
+
+        Assert.Equal(2, groups.Count);
+        Assert.Equal(["Alex", "Sam"], groups.Select(group => group.Card.PersonName));
+        Assert.All(groups, group => Assert.All(group.Periods, period =>
+            Assert.InRange(period.DaysLeft, 0, 7)));
+        Assert.Equal("PartlyUsed", groups[0].Periods.Single(period => period.BenefitName == "Dining credit").Status);
+        Assert.Equal("Used", groups[1].Periods.Single(period => period.BenefitName == "Uber Cash").Status);
+        Assert.Equal(10m, groups[0].Periods.Single(period => period.BenefitName == "Uber Cash").Remaining);
+    }
+
+    [Fact]
     public async Task This_period_shows_every_benefit_of_every_open_card_with_used_and_remaining()
     {
         await using var tracker = await Tracker.StartAsync();

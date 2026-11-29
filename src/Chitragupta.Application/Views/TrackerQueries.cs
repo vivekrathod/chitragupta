@@ -66,6 +66,31 @@ public sealed class TrackerQueries(
             .ToArray();
     }
 
+    /// <summary>Current benefits ending in the window, including used ones, grouped by card for the Soon screen.</summary>
+    public async Task<IReadOnlyList<CardPeriodsDto>> GetSoonAsync(int? days, CancellationToken cancellationToken)
+    {
+        var today = clock.Today;
+        var until = today.AddDays(days ?? settings.ExpiringSoonDays);
+        var snapshot = await LoadAsync(cancellationToken);
+
+        return snapshot.Cards.Values
+            .Where(card => card.ClosedOn is null || card.ClosedOn >= today)
+            .Select(card => new CardPeriodsDto(card, snapshot.Periods
+                .Where(period => period.CardId == card.Id && period.Range.Contains(today) && period.Range.End <= until)
+                .Select(snapshot.ToDto)
+                .OfType<PeriodDto>()
+                .OrderBy(period => period.Status == "Used")
+                .ThenBy(period => period.End)
+                .ThenBy(period => period.BenefitName, StringComparer.OrdinalIgnoreCase)
+                .ToArray()))
+            .Where(group => group.Periods.Count > 0)
+            .OrderBy(group => group.Periods.Where(period => period.Status != "Used")
+                .Select(period => period.End).DefaultIfEmpty(DateOnly.MaxValue).Min())
+            .ThenBy(group => group.Card.PersonName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(group => group.Card.ProductName, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
     /// <summary>Per open card, each benefit's current period with used and remaining.</summary>
     public async Task<IReadOnlyList<CardPeriodsDto>> GetThisPeriodAsync(CancellationToken cancellationToken)
     {

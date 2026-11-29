@@ -87,6 +87,23 @@ public sealed class TrackerApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Soon_endpoint_keeps_used_benefits_under_their_card()
+    {
+        var person = await PostAsync<PersonDto>("/api/people", new AddPersonRequest("Alex"));
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var cardId = await PostAsync<Guid>("/api/cards", new AddCardRequest(person.Id, "amex-gold", today.AddYears(-2), null, null, "1234", null));
+        var before = Assert.Single(await GetAsync<List<CardPeriodsDto>>("/api/soon?days=60"));
+        Assert.Equal(cardId, before.Card.Id);
+        var uber = Assert.Single(before.Periods, period => period.BenefitId == "amex-gold:uber-cash");
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await _client.PostAsJsonAsync($"/api/periods/{uber.Id}/use", new UsePeriodRequest(null, null), Ct)).StatusCode);
+
+        var after = Assert.Single(await GetAsync<List<CardPeriodsDto>>("/api/soon?days=60"));
+        Assert.Equal("Used", after.Periods.Single(period => period.Id == uber.Id).Status);
+        Assert.NotEmpty(after.Periods.Single(period => period.Id == uber.Id).Notes ?? "");
+    }
+
+    [Fact]
     public async Task A_card_added_by_hand_can_be_tracked_and_backfilled_from_a_statement()
     {
         var person = await PostAsync<PersonDto>("/api/people", new AddPersonRequest("Alex"));

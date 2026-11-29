@@ -29,6 +29,8 @@ internal static class TrackerApi
             queries.GetSummaryAsync(feed.Name, ct));
         api.MapGet("/expiring", (int? days, TrackerQueries queries, CancellationToken ct) =>
             queries.GetExpiringSoonAsync(days, ct));
+        api.MapGet("/soon", (int? days, TrackerQueries queries, CancellationToken ct) =>
+            queries.GetSoonAsync(days, ct));
         api.MapGet("/this-period", (TrackerQueries queries, CancellationToken ct) => queries.GetThisPeriodAsync(ct));
         api.MapGet("/card-value", (TrackerQueries queries, CancellationToken ct) => queries.GetCardValueAsync(ct));
 

@@ -1,38 +1,76 @@
 @page "/"
 @inject TrackerClient Api
 
-<PageTitle>Expiring soon</PageTitle>
-<h1>Expiring soon</h1>
+<PageTitle>Soon · Chitragupta</PageTitle>
+<h1>Soon</h1>
+<p class="muted">See what's left, what's already used, and when each benefit resets.</p>
 
-<div class="segmented" role="group" aria-label="How far ahead to look">
-    @foreach (var choice in new[] { 7, 14, 30, 60 })
-    {
-        <button class="@(choice == _days ? "on" : "")" @onclick="() => ShowAsync(choice)">@choice days</button>
-    }
+<div class="soon-tools">
+    <div class="segmented" role="group" aria-label="How far ahead to look">
+        @foreach (var choice in new[] { 7, 14, 30, 60 })
+        {
+            <button type="button" class="@(choice == _days ? "on" : "")" aria-pressed="@(choice == _days ? "true" : "false")" @onclick="() => ShowAsync(choice)">@choice days</button>
+        }
+    </div>
+    <input type="search" class="soon-search" placeholder="Search benefits, cards or people" aria-label="Search benefits, cards or people" @bind="_search" @bind:event="oninput" />
 </div>
 
-<Loader Ready="@(_periods is not null)" Error="@_error">
-    @if (_periods!.Count == 0 && Lapsing.Length == 0)
-    {
-        <p class="empty">Nothing with value left ends in the next @_days days.</p>
+<Loader Ready="@(_groups is not null)" Error="@_error">
+    @{
+        var shown = Visible;
+        var lapsing = VisibleLapsing;
+        var all = _groups!.SelectMany(group => group.Periods).ToArray();
+        var toUse = all.Count(period => period.Status != "Used");
+        var used = all.Length - toUse;
     }
-
-    @if (_periods.Count > 0)
+    @if (all.Length == 0 && Lapsing.Length == 0)
     {
-        <p class="muted">@Format.Money(_periods.Sum(period => period.Remaining)) still to use across @_periods.Count benefits.</p>
-        <div class="card">
-            @foreach (var period in _periods)
+        <p class="empty">No benefits or points expire in the next @_days days. Try a longer window.</p>
+    }
+    else
+    {
+        <p class="soon-summary"><strong>@toUse to use</strong> · @used used @if (toUse > 0) { <span>· @Format.Money(all.Sum(period => period.Remaining)) left</span> }</p>
+        <div class="segmented soon-status-filters" role="group" aria-label="Filter benefit status">
+            @foreach (var choice in new[] { "All", "To use", "Used" })
             {
-                <PeriodRow @key="period.Id" Period="period" ShowCard="true" OnChanged="LoadAsync" />
+                <button type="button" class="@(choice == _status ? "on" : "")" aria-pressed="@(choice == _status ? "true" : "false")" @onclick="() => _status = choice">@choice</button>
             }
         </div>
+        @if (shown.Length == 0 && (all.Length > 0 || !string.IsNullOrWhiteSpace(_search)))
+        {
+            <p class="empty">No benefits match. Try another search or status.</p>
+        }
+        @foreach (var group in shown)
+        {
+            var remaining = group.Periods.Where(period => period.Status != "Used").ToArray();
+            <section class="card soon-card" @key="group.Card.Id" aria-label="@group.Card.ProductName · @group.Card.PersonName">
+                <div class="soon-card-head">
+                    <div>
+                        <h2>@group.Card.ProductName @(group.Card.LastFour is null ? "" : $"···{group.Card.LastFour}")</h2>
+                        <div class="muted">@group.Card.PersonName · @remaining.Length to use · @(group.Periods.Count - remaining.Length) used</div>
+                    </div>
+                    @if (remaining.Length > 0)
+                    {
+                        <span class="soon-card-total">@Format.Money(remaining.Sum(period => period.Remaining)) left</span>
+                    }
+                    else
+                    {
+                        <span class="chip done">All used</span>
+                    }
+                </div>
+                @foreach (var period in group.Periods)
+                {
+                    <SoonBenefit @key="period.Id" Period="period" OnChanged="LoadAsync" />
+                }
+            </section>
+        }
     }
 
-    @if (Lapsing.Length > 0)
+    @if (lapsing.Length > 0)
     {
         <h2>Miles and points</h2>
         <div class="card">
-            @foreach (var balance in Lapsing)
+            @foreach (var balance in lapsing)
             {
                 <BalanceRow @key="(balance.PersonId, balance.Program)" Balance="balance" ShowPerson="true" />
             }
@@ -41,16 +79,40 @@
 </Loader>
 
 @code {
-    private IReadOnlyList<PeriodDto>? _periods;
+    private IReadOnlyList<CardPeriodsDto>? _groups;
     private IReadOnlyList<BalanceDto> _balances = [];
     private string? _error;
+    private string _search = "";
+    private string _status = "All";
     private int _days = 14;
 
-    /// <summary>Balances with something to lose inside the chosen window, soonest first.</summary>
     private BalanceDto[] Lapsing => _balances
         .Where(balance => balance.DaysUntilExpiry is { } days && days >= 0 && days <= _days)
         .OrderBy(balance => balance.DaysUntilExpiry)
         .ToArray();
+
+    private BalanceDto[] VisibleLapsing => Lapsing
+        .Where(balance => Matches(balance.Program) || Matches(balance.PersonName))
+        .ToArray();
+
+    private CardPeriodsDto[] Visible => _groups!
+        .Select(group =>
+        {
+            var cardMatches = Matches(group.Card.ProductName) || Matches(group.Card.PersonName)
+                || Matches(group.Card.LastFour);
+            return group with
+            {
+                Periods = group.Periods
+                    .Where(period => (_status == "All" || (_status == "Used") == (period.Status == "Used"))
+                        && (cardMatches || Matches(period.BenefitName) || Matches(period.Notes)))
+                    .ToArray(),
+            };
+        })
+        .Where(group => group.Periods.Count > 0)
+        .ToArray();
+
+    private bool Matches(string? value) => string.IsNullOrWhiteSpace(_search)
+        || (value?.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase) ?? false);
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
@@ -65,7 +127,7 @@
         try
         {
             _balances = (await Api.GetAsync<BalancesDto>("api/balances")).Balances;
-            _periods = await Api.GetAsync<IReadOnlyList<PeriodDto>>($"api/expiring?days={_days}");
+            _groups = await Api.GetAsync<IReadOnlyList<CardPeriodsDto>>($"api/soon?days={_days}");
             _error = null;
         }
         catch (Exception failure) when (failure is ApiException or HttpRequestException)

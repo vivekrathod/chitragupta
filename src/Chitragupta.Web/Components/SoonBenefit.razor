@@ -1,0 +1,43 @@
+<article class="soon-benefit @(Period.Status == "Used" ? "is-used" : "")">
+    <button type="button" class="soon-benefit-trigger" aria-expanded="@(_open ? "true" : "false")" aria-controls="soon-detail-@Period.Id" @onclick="() => _open = !_open">
+        <span class="soon-symbol @(Period.Status == "Used" ? "complete" : Period.Status == "PartlyUsed" ? "partial" : "")" aria-hidden="true">@(Period.Status == "Used" ? "✓" : Period.Status == "PartlyUsed" ? "◐" : "○")</span>
+        <span class="soon-benefit-main">
+            <strong>@Period.BenefitName</strong>
+            <span class="muted">@(Period.Status == "Used" ? "Used" : Period.Status == "PartlyUsed" ? "Partly used" : "Not used") · Ends @Format.Day(Period.End)</span>
+        </span>
+        <span class="soon-benefit-side">
+            @if (Period.Status == "Used")
+            {
+                <span class="chip done">Used</span>
+            }
+            else
+            {
+                <span>@(Period.HasDollarValue ? $"{Format.Money(Period.Remaining)} left" : "To use")</span>
+                <span class="chip @(Period.DaysLeft <= 2 ? "now" : Period.DaysLeft <= 7 ? "soon" : "")">@Format.DaysLeft(Period.DaysLeft)</span>
+            }
+        </span>
+        <span class="fold-mark" aria-hidden="true">›</span>
+    </button>
+    @if (_open)
+    {
+        <div class="soon-benefit-detail" id="soon-detail-@Period.Id">
+            <h3>How to use it</h3>
+            @if (string.IsNullOrWhiteSpace(Period.Notes))
+            {
+                <p class="muted">No instructions are in the catalog for this benefit. Check your card's current terms before using it.</p>
+            }
+            else
+            {
+                <p>@Period.Notes</p>
+            }
+            <p class="muted">This benefit period: @Format.LongDay(Period.Start) – @Format.LongDay(Period.End). @(Period.Manual ? "Mark usage by hand." : "Statement credits may be detected; you can also mark usage by hand.")</p>
+            <PeriodRow Period="Period" OnChanged="OnChanged" />
+        </div>
+    }
+</article>
+
+@code {
+    [Parameter, EditorRequired] public PeriodDto Period { get; set; } = null!;
+    [Parameter] public EventCallback OnChanged { get; set; }
+    private bool _open;
+}

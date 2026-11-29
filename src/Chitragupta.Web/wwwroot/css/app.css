@@ -119,6 +119,39 @@ p { margin: 6px 4px; }
 .fold-body { padding: 0 0 10px; }
 .fold-body > p { margin: 0 0 4px; }
 
+/* Soon: card-first list, with explicit used states and expandable instructions. */
+.soon-tools { display: grid; gap: 12px; margin: 14px 4px; }
+.soon-tools .segmented { justify-self: start; margin: 0; }
+.soon-search { width: 100%; min-height: 42px; padding: 8px 12px; }
+.soon-summary { margin: 12px 4px 8px; color: var(--muted); }
+.soon-summary strong { color: var(--text); }
+.soon-status-filters { margin: 0 4px 14px; }
+.soon-card { padding: 0 14px; overflow: hidden; }
+.soon-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0 10px; }
+.soon-card-head h2 { margin: 0; color: var(--text); font-size: 1rem; overflow-wrap: anywhere; }
+.soon-card-head .muted { margin-top: 2px; }
+.soon-card-total { color: var(--accent); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.soon-benefit { border-top: 1px solid var(--line); }
+.soon-benefit-trigger { display: flex; gap: 10px; align-items: center; min-height: 64px; width: 100%; padding: 10px 0; border: 0; border-radius: 0; text-align: left; background: none; }
+.soon-benefit-trigger:hover, .soon-benefit-trigger:focus-visible { color: var(--accent); }
+.soon-symbol { display: grid; place-items: center; flex: 0 0 26px; height: 26px; border-radius: 50%; background: var(--track); color: var(--muted); font-weight: 700; }
+.soon-symbol.complete { background: color-mix(in srgb, var(--good) 15%, var(--surface)); color: var(--good); }
+.soon-symbol.partial { background: color-mix(in srgb, var(--warn) 15%, var(--surface)); color: var(--warn); }
+.soon-benefit-main { display: grid; flex: 1; min-width: 0; gap: 2px; }
+.soon-benefit-main strong { overflow-wrap: anywhere; }
+.soon-benefit-side { display: grid; justify-items: end; gap: 3px; white-space: nowrap; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.soon-benefit-trigger[aria-expanded=true] .fold-mark { transform: rotate(90deg); }
+.soon-benefit-detail { padding: 2px 0 14px 36px; }
+.soon-benefit-detail h3 { margin: 4px 0; font-size: .92rem; }
+.soon-benefit-detail p { margin: 4px 0 10px; overflow-wrap: anywhere; }
+.soon-benefit-detail .period { margin-top: 12px; }
+@media (max-width: 450px) {
+    .soon-card-head { align-items: flex-start; }
+    .soon-benefit-trigger { gap: 7px; }
+    .soon-benefit-side { font-size: .8rem; }
+    .soon-benefit-detail { padding-left: 0; }
+}
+
 .empty { color: var(--muted); text-align: center; padding: 28px 12px; }
 .error { background: color-mix(in srgb, var(--bad) 14%, var(--surface)); border: 1px solid var(--bad); color: var(--text); border-radius: 10px; padding: 10px 12px; margin: 0 0 12px; }
 .note { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0 0 12px; }
