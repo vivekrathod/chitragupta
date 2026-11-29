@@ -42,6 +42,7 @@ public class UdaanBalanceParserTests
 
     [Theory]
     [InlineData("alaska", "available_points", "Alaska Atmos Rewards")]
+    [InlineData("amex", "points", "Amex Membership Rewards")]
     [InlineData("united", "miles", "United MileagePlus")]
     public void Knows_which_number_is_the_balance_for_each_program(string key, string field, string name)
     {

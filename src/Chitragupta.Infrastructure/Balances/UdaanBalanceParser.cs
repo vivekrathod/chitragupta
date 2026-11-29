@@ -23,6 +23,7 @@ internal sealed class UdaanBalanceParser(string? poolAccount = null) : IBalanceR
     {
         ["aa"] = new("American AAdvantage", "award_miles", "miles_expire"),
         ["alaska"] = new("Alaska Atmos Rewards", "available_points", null),
+        ["amex"] = new("Amex Membership Rewards", "points", null),
         ["united"] = new("United MileagePlus", "miles", null),
     };
 
