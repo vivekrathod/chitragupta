@@ -43,6 +43,7 @@ public class UdaanBalanceParserTests
     [Theory]
     [InlineData("alaska", "available_points", "Alaska Atmos Rewards")]
     [InlineData("amex", "points", "Amex Membership Rewards")]
+    [InlineData("chase", "points", "Chase Ultimate Rewards")]
     [InlineData("united", "miles", "United MileagePlus")]
     public void Knows_which_number_is_the_balance_for_each_program(string key, string field, string name)
     {
@@ -189,6 +190,21 @@ public class UdaanBalanceParserTests
             (BalanceCheckStatus.NeedsUser, "login_rejected", false, true, false, 48.2, "0.3.0", null),
             (report.Status, report.ErrorCode, report.Retryable, report.SignedIn, report.Deferred, report.DurationSeconds, report.ToolVersion, report.Trail));
         Assert.Contains("udaan set-login alex-aa", report.Advice);
+    }
+
+    [Fact]
+    public void A_browser_the_site_no_longer_trusts_points_to_setup_and_keeps_the_last_reading()
+    {
+        var report = Assert.Single(_parser.Parse("""
+            { "account": "alex-chase", "program": "chase", "owner": "alex", "ok": false, "status": "needs_user",
+              "error": "Chase wants to confirm this browser", "error_code": "device_not_trusted", "retryable": false,
+              "checked_at": "2026-11-28T08:00:00+00:00",
+              "last_good": { "checked_at": "2026-11-27T08:00:00+00:00", "balance": { "points": 60000 } } }
+            """));
+
+        Assert.Equal((BalanceCheckStatus.NeedsUser, false, "Chase Ultimate Rewards"), (report.Status, report.Retryable, report.Program));
+        Assert.Equal(60_000, report.Balance?.Amount);
+        Assert.Contains("udaan setup alex-chase", report.Advice);
     }
 
     [Fact]

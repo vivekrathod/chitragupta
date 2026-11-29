@@ -24,6 +24,7 @@ internal sealed class UdaanBalanceParser(string? poolAccount = null) : IBalanceR
         ["aa"] = new("American AAdvantage", "award_miles", "miles_expire"),
         ["alaska"] = new("Alaska Atmos Rewards", "available_points", null),
         ["amex"] = new("Amex Membership Rewards", "points", null),
+        ["chase"] = new("Chase Ultimate Rewards", "points", null),
         ["united"] = new("United MileagePlus", "miles", null),
     };
 
@@ -128,6 +129,8 @@ internal sealed class UdaanBalanceParser(string? poolAccount = null) : IBalanceR
             $"The site showed something udaan does not know. Where udaan runs, run \"udaan check {account} --fresh --show\" to watch where it stops.",
         "parse_failed" => "It signed in, but the balance was not where it used to be. The site changed, so udaan needs a fix.",
         "otp_rejected" => $"The site would not take the sign-in code. Where udaan runs, run \"udaan check {account} --fresh --show\" to watch it.",
+        "device_not_trusted" =>
+            $"The site wants this browser approved again (for Chase, in the Chase app). From a session with a display where udaan runs, run \"udaan setup {account}\", sign in in the window and approve it on your phone.",
         "otp_source" => "udaan could not read the mailbox the sign-in code arrives in. Where udaan runs, run \"udaan gmail-login\" again.",
         "bot_wall" => "The site turned the automation away. udaan has paused this account and tries again by itself.",
         "otp_timeout" => "The sign-in code did not arrive in time. It is tried again later.",
