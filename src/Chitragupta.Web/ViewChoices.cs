@@ -9,6 +9,9 @@ internal sealed class ViewChoices
     /// <summary>The cards opened on This period.</summary>
     public HashSet<Guid> OpenCards { get; } = [];
 
+    /// <summary>The benefit sections opened under By category, keyed by category and offer name.</summary>
+    public HashSet<string> OpenBenefitOffers { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     public bool GroupBenefitsByCategory { get; set; } = true;
 
     public string BenefitCategory { get; set; } = "";
@@ -21,6 +24,14 @@ internal sealed class ViewChoices
         if (!OpenCards.Remove(cardId))
         {
             OpenCards.Add(cardId);
+        }
+    }
+
+    public void ToggleBenefitOffer(string key)
+    {
+        if (!OpenBenefitOffers.Remove(key))
+        {
+            OpenBenefitOffers.Add(key);
         }
     }
 }

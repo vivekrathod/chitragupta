@@ -120,11 +120,17 @@ p { margin: 6px 4px; }
 .fold-body > p { margin: 0 0 4px; }
 .cards-view button { min-height: 40px; }
 
-.benefit-category-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 4px 16px; }
+.benefit-category-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 4px 10px; }
 .benefit-category-tabs button { min-height: 42px; padding: 6px 10px; color: var(--muted); font-size: .88rem; font-weight: 600; }
 .benefit-category-tabs button[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); border-color: var(--accent); color: var(--accent); }
+.benefit-category-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 4px 8px; }
+.benefit-category-bar p { margin: 0; }
 .benefit-options { padding: 0 14px; }
-.benefit-options h2 { margin: 0; padding: 11px 0 9px; color: var(--text); font-size: 1.05rem; }
+.benefit-options h2 { margin: 0; color: var(--text); font-size: 1rem; font-weight: 600; }
+.benefit-options-head .name { font-size: 1.05rem; }
+.benefit-options-head .muted { font-weight: 400; }
+.benefit-options-head .fold-side { font-size: .9rem; font-weight: 400; }
+.benefit-options-head:hover, .benefit-options-head:focus-visible { color: var(--accent); }
 .benefit-option-card { border-top: 1px solid var(--line); }
 .benefit-option-card-name { display: grid; gap: 2px; padding-top: 10px; overflow-wrap: anywhere; }
 .benefit-option-card > .soon-benefit:first-of-type { border-top: 0; }

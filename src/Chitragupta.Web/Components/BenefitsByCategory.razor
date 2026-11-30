@@ -14,43 +14,120 @@ else
         }
     </div>
 
-    @foreach (var offer in selected.Benefits.OrderBy(offer => offer.Key, StringComparer.OrdinalIgnoreCase))
+    var offers = selected.Benefits.OrderBy(offer => offer.Key, StringComparer.OrdinalIgnoreCase).ToArray();
+    var allOpen = offers.Length > 0 && offers.All(offer => Choices.OpenBenefitOffers.Contains(OfferKey(selected.Name, offer.Key)));
+    <div class="benefit-category-bar">
+        <p class="muted">Tap a benefit to see matching cards.</p>
+        @if (offers.Length > 1)
+        {
+            <button type="button" class="quiet" @onclick="() => ToggleAll(selected.Name, offers.Select(offer => offer.Key), allOpen)">
+                @(allOpen ? "Fold all" : "Expand all")
+            </button>
+        }
+    </div>
+
+    @foreach (var (offer, index) in offers.Select((offer, index) => (offer, index)))
     {
+        var offerKey = OfferKey(selected.Name, offer.Key);
+        var open = Choices.OpenBenefitOffers.Contains(offerKey);
+        var rows = offer.ToArray();
+        var left = rows.Where(row => row.Period.Status != "Used").ToArray();
+        var dollars = left.Where(row => row.Period.HasDollarValue).Sum(row => row.Period.Remaining);
+        var cardCount = rows.Select(row => row.Card.Id).Distinct().Count();
+        var cardLabel = cardCount == 1 ? "1 card" : $"{cardCount} cards";
+        var bodyId = $"benefit-offer-body-{index}";
         <section class="card benefit-options" @key="offer.Key">
-            <h2>@offer.Key</h2>
-            @foreach (var cardOffers in offer.GroupBy(row => row.Card.Id))
-            {
-                var card = cardOffers.First().Card;
-                var cardName = card.LastFour is null ? card.ProductName : $"{card.ProductName} ···{card.LastFour}";
-                var multiple = cardOffers.Count() > 1;
-                <div class="benefit-option-card" @key="card.Id" role="@(multiple ? "group" : null)" aria-label="@(multiple ? cardName : null)">
-                    @if (multiple)
-                    {
-                        <div class="benefit-option-card-name">
-                            <strong>@cardName</strong>
-                            <span class="muted">@card.PersonName</span>
-                        </div>
-                    }
-                    @foreach (var row in cardOffers)
-                    {
-                        var variant = row.Period.BenefitName.StartsWith(offer.Key + " ", StringComparison.OrdinalIgnoreCase)
-                            ? row.Period.BenefitName[(offer.Key.Length + 1)..]
-                            : row.Period.BenefitName;
-                        <BenefitDisclosure @key="row.Period.Id" Period="row.Period" OnChanged="OnChanged">
-                            @if (multiple)
+            <h2>
+                <button type="button" class="fold-head benefit-options-head" aria-expanded="@(open ? "true" : "false")" aria-controls="@bodyId"
+                        @onclick="() => Choices.ToggleBenefitOffer(offerKey)">
+                    <span class="fold-name">
+                        <span class="name">@offer.Key</span>
+                        <span class="muted">
+                            @if (left.Length == 0)
                             {
-                                <span>@variant</span>
+                                @(rows.Length == 1 ? "1 card · used" : $"{cardLabel} · all used")
                             }
                             else
                             {
-                                <strong>@cardName</strong>
-                                <span class="muted">@card.PersonName</span>
-                                @if (!string.Equals(offer.Key, row.Period.BenefitName, StringComparison.OrdinalIgnoreCase))
+                                var nextEnd = Format.Day(left.Min(row => row.Period.End));
+                                if (rows.Length == 1)
                                 {
-                                    <span class="muted">@variant</span>
+                                    <text>1 card · ends @nextEnd</text>
+                                }
+                                else if (left.Length == rows.Length && cardCount == rows.Length)
+                                {
+                                    <text>@cardLabel · next ends @nextEnd</text>
+                                }
+                                else if (left.Length == rows.Length)
+                                {
+                                    <text>@cardLabel · @rows.Length offers · next ends @nextEnd</text>
+                                }
+                                else
+                                {
+                                    <text>@cardLabel · @left.Length of @rows.Length to use · next ends @nextEnd</text>
                                 }
                             }
-                        </BenefitDisclosure>
+                        </span>
+                    </span>
+                    <span class="fold-side">
+                        @if (dollars > 0)
+                        {
+                            <span>@Format.Money(dollars) left</span>
+                        }
+                        else if (left.Length > 0)
+                        {
+                            <span>To use</span>
+                        }
+                        else
+                        {
+                            <span class="chip done">Used</span>
+                        }
+                        @if (left.Length > 0 && left.Min(row => row.Period.DaysLeft) is <= 7 and var days)
+                        {
+                            <span class="chip @(days <= 2 ? "now" : "soon")">@Format.DaysLeft(days)</span>
+                        }
+                    </span>
+                    <span class="fold-mark" aria-hidden="true">›</span>
+                </button>
+            </h2>
+            @if (open)
+            {
+                <div class="benefit-options-body" id="@bodyId">
+                    @foreach (var cardOffers in offer.GroupBy(row => row.Card.Id))
+                    {
+                        var card = cardOffers.First().Card;
+                        var cardName = card.LastFour is null ? card.ProductName : $"{card.ProductName} ···{card.LastFour}";
+                        var multiple = cardOffers.Count() > 1;
+                        <div class="benefit-option-card" @key="card.Id" role="@(multiple ? "group" : null)" aria-label="@(multiple ? cardName : null)">
+                            @if (multiple)
+                            {
+                                <div class="benefit-option-card-name">
+                                    <strong>@cardName</strong>
+                                    <span class="muted">@card.PersonName</span>
+                                </div>
+                            }
+                            @foreach (var row in cardOffers)
+                            {
+                                var variant = row.Period.BenefitName.StartsWith(offer.Key + " ", StringComparison.OrdinalIgnoreCase)
+                                    ? row.Period.BenefitName[(offer.Key.Length + 1)..]
+                                    : row.Period.BenefitName;
+                                <BenefitDisclosure @key="row.Period.Id" Period="row.Period" OnChanged="OnChanged">
+                                    @if (multiple)
+                                    {
+                                        <span>@variant</span>
+                                    }
+                                    else
+                                    {
+                                        <strong>@cardName</strong>
+                                        <span class="muted">@card.PersonName</span>
+                                        @if (!string.Equals(offer.Key, row.Period.BenefitName, StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            <span class="muted">@variant</span>
+                                        }
+                                    }
+                                </BenefitDisclosure>
+                            }
+                        </div>
                     }
                 </div>
             }
@@ -82,6 +159,24 @@ else
         if (Selected is null)
         {
             Choices.BenefitCategory = _categories.FirstOrDefault()?.Name ?? "";
+        }
+    }
+
+    private static string OfferKey(string category, string offer) => $"{category}\0{offer}";
+
+    private void ToggleAll(string category, IEnumerable<string> offerNames, bool allOpen)
+    {
+        foreach (var name in offerNames)
+        {
+            var key = OfferKey(category, name);
+            if (allOpen)
+            {
+                Choices.OpenBenefitOffers.Remove(key);
+            }
+            else
+            {
+                Choices.OpenBenefitOffers.Add(key);
+            }
         }
     }
 
