@@ -118,6 +118,19 @@ p { margin: 6px 4px; }
 .fold-head[aria-expanded=true] .fold-mark { transform: rotate(90deg); }
 .fold-body { padding: 0 0 10px; }
 .fold-body > p { margin: 0 0 4px; }
+.cards-view button { min-height: 40px; }
+
+.benefit-category-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 4px 16px; }
+.benefit-category-tabs button { min-height: 42px; padding: 6px 10px; color: var(--muted); font-size: .88rem; font-weight: 600; }
+.benefit-category-tabs button[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); border-color: var(--accent); color: var(--accent); }
+.benefit-options { padding: 0 14px; }
+.benefit-options h2 { margin: 0; padding: 11px 0 9px; color: var(--text); font-size: 1.05rem; }
+.benefit-option-card { border-top: 1px solid var(--line); }
+.benefit-option-card-name { display: grid; gap: 2px; padding-top: 10px; overflow-wrap: anywhere; }
+.benefit-option-card > .soon-benefit:first-of-type { border-top: 0; }
+.benefit-option-card .soon-benefit-main { overflow-wrap: anywhere; }
+.benefit-option-card .soon-symbol { display: none; }
+.benefit-option-card .soon-benefit-detail { padding-left: 0; }
 
 /* Soon: card-first list, with explicit used states and expandable instructions. */
 .soon-tools { display: grid; gap: 12px; margin: 14px 4px; }

@@ -1,0 +1,89 @@
+@inject ViewChoices Choices
+
+@if (Selected is not { } selected)
+{
+    <p class="empty">No benefits in the current period.</p>
+}
+else
+{
+    <div class="benefit-category-tabs" role="group" aria-label="Benefit category">
+        @foreach (var category in _categories)
+        {
+            <button @key="category.Name" type="button" aria-pressed="@(category == selected ? "true" : "false")"
+                    @onclick="() => Choices.BenefitCategory = category.Name">@category.Name</button>
+        }
+    </div>
+
+    @foreach (var offer in selected.Benefits.OrderBy(offer => offer.Key, StringComparer.OrdinalIgnoreCase))
+    {
+        <section class="card benefit-options" @key="offer.Key">
+            <h2>@offer.Key</h2>
+            @foreach (var cardOffers in offer.GroupBy(row => row.Card.Id))
+            {
+                var card = cardOffers.First().Card;
+                var cardName = card.LastFour is null ? card.ProductName : $"{card.ProductName} ···{card.LastFour}";
+                var multiple = cardOffers.Count() > 1;
+                <div class="benefit-option-card" @key="card.Id" role="@(multiple ? "group" : null)" aria-label="@(multiple ? cardName : null)">
+                    @if (multiple)
+                    {
+                        <div class="benefit-option-card-name">
+                            <strong>@cardName</strong>
+                            <span class="muted">@card.PersonName</span>
+                        </div>
+                    }
+                    @foreach (var row in cardOffers)
+                    {
+                        var variant = row.Period.BenefitName.StartsWith(offer.Key + " ", StringComparison.OrdinalIgnoreCase)
+                            ? row.Period.BenefitName[(offer.Key.Length + 1)..]
+                            : row.Period.BenefitName;
+                        <BenefitDisclosure @key="row.Period.Id" Period="row.Period" OnChanged="OnChanged">
+                            @if (multiple)
+                            {
+                                <span>@variant</span>
+                            }
+                            else
+                            {
+                                <strong>@cardName</strong>
+                                <span class="muted">@card.PersonName</span>
+                                @if (!string.Equals(offer.Key, row.Period.BenefitName, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    <span class="muted">@variant</span>
+                                }
+                            }
+                        </BenefitDisclosure>
+                    }
+                </div>
+            }
+        </section>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<CardPeriodsDto> Groups { get; set; } = [];
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private CategoryGroup[] _categories = [];
+    private CategoryGroup? Selected => _categories.FirstOrDefault(category => category.Name == Choices.BenefitCategory);
+
+    protected override void OnParametersSet()
+    {
+        _categories = Groups
+            .SelectMany(group => group.Periods.Select(period => (group.Card, Period: period)))
+            .GroupBy(row => BenefitCategory.For(row.Period.BenefitId))
+            .OrderBy(group => BenefitCategory.SortOrder(group.Key))
+            .ThenBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(group => new CategoryGroup(group.Key, group
+                .OrderBy(row => row.Period.Status == "Used")
+                .ThenBy(row => row.Period.End)
+                .ThenBy(row => row.Period.BenefitName, StringComparer.OrdinalIgnoreCase)
+                .ToLookup(row => BenefitCategory.OfferName(row.Period.BenefitId, row.Period.BenefitName), StringComparer.OrdinalIgnoreCase)))
+            .ToArray();
+
+        if (Selected is null)
+        {
+            Choices.BenefitCategory = _categories.FirstOrDefault()?.Name ?? "";
+        }
+    }
+
+    private sealed record CategoryGroup(string Name, ILookup<string, (CardDto Card, PeriodDto Period)> Benefits);
+}

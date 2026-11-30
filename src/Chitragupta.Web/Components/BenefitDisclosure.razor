@@ -1,13 +1,24 @@
 <article class="soon-benefit @(Period.Status == "Used" ? "is-used" : "")">
-    <button type="button" class="soon-benefit-trigger" aria-expanded="@(_open ? "true" : "false")" aria-controls="soon-detail-@Period.Id" @onclick="() => _open = !_open">
+    <button type="button" class="soon-benefit-trigger" aria-expanded="@(_open ? "true" : "false")" aria-controls="benefit-detail-@Period.Id" @onclick="() => _open = !_open">
         <span class="soon-symbol @(Period.Status == "Used" ? "complete" : Period.Status == "PartlyUsed" ? "partial" : "")" aria-hidden="true">@(Period.Status == "Used" ? "✓" : Period.Status == "PartlyUsed" ? "◐" : "○")</span>
         <span class="soon-benefit-main">
-            <strong>@Period.BenefitName</strong>
-            @if (Period.BenefitId == "chase-sapphire-reserve:doordash-grocery" && Period.Amount == 20m)
+            @if (ChildContent is null)
             {
-                <span class="muted">Two $10 promos, on separate orders</span>
+                <strong>@Period.BenefitName</strong>
+                @if (Period.BenefitId == "chase-sapphire-reserve:doordash-grocery" && Period.Amount == 20m)
+                {
+                    <span class="muted">Two $10 promos, on separate orders</span>
+                }
+                <span class="muted">@(Period.Status == "Used" ? "Used" : Period.Status == "PartlyUsed" ? "Partly used" : "Not used") · Ends @Format.Day(Period.End)</span>
             }
-            <span class="muted">@(Period.Status == "Used" ? "Used" : Period.Status == "PartlyUsed" ? "Partly used" : "Not used") · Ends @Format.Day(Period.End)</span>
+            else
+            {
+                @ChildContent
+                @if (Period.BenefitId == "chase-sapphire-reserve:doordash-grocery" && Period.Amount == 20m)
+                {
+                    <span class="muted">Two $10 promos, on separate orders</span>
+                }
+            }
         </span>
         <span class="soon-benefit-side">
             @if (Period.Status == "Used")
@@ -30,7 +41,7 @@
     </button>
     @if (_open)
     {
-        <div class="soon-benefit-detail" id="soon-detail-@Period.Id">
+        <div class="soon-benefit-detail" id="benefit-detail-@Period.Id">
             <h3>How to use it</h3>
             @if (string.IsNullOrWhiteSpace(Period.Notes))
             {
@@ -48,6 +59,7 @@
 
 @code {
     [Parameter, EditorRequired] public PeriodDto Period { get; set; } = null!;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public EventCallback OnChanged { get; set; }
     private bool _open;
     private bool ShowDoorDashAmount => Period.HasDollarValue

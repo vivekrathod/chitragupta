@@ -60,7 +60,7 @@
                 </div>
                 @foreach (var period in group.Periods)
                 {
-                    <SoonBenefit @key="period.Id" Period="period" OnChanged="LoadAsync" />
+                    <BenefitDisclosure @key="period.Id" Period="period" OnChanged="LoadAsync" />
                 }
             </section>
         }

@@ -6,87 +6,102 @@
 <h1>This period</h1>
 
 <Loader Ready="@(_groups is not null)" Error="@_error">
+    @if (_groups!.Count > 0)
+    {
+        <div class="segmented cards-view" role="group" aria-label="Group benefits">
+            <button type="button" class="@(Choices.GroupBenefitsByCategory ? "on" : "")" aria-pressed="@(Choices.GroupBenefitsByCategory ? "true" : "false")" @onclick="() => Choices.GroupBenefitsByCategory = true">By category</button>
+            <button type="button" class="@(Choices.GroupBenefitsByCategory ? "" : "on")" aria-pressed="@(!Choices.GroupBenefitsByCategory ? "true" : "false")" @onclick="() => Choices.GroupBenefitsByCategory = false">By card</button>
+        </div>
+    }
+
     @if (_groups!.Count == 0)
     {
         <p class="empty">No cards yet. New accounts from the feed wait under Review, or add a card under Manage.</p>
     }
-    else if (Shown.Count == 0)
+    else if (Choices.GroupBenefitsByCategory)
     {
-        <p class="empty">None of your cards has a recurring benefit to track.</p>
+        <BenefitsByCategory Groups="_groups" OnChanged="LoadAsync" />
     }
     else
     {
-        <p class="muted">Tap a card to see its benefits.</p>
-    }
+        var shown = Shown;
+        @if (shown.Count == 0)
+        {
+            <p class="empty">None of your cards has a recurring benefit to track.</p>
+        }
+        else
+        {
+            <p class="muted">Tap a card to see its benefits.</p>
+        }
 
-    @foreach (var person in Shown.GroupBy(group => group.Card.PersonName))
-    {
-        <h2>@person.Key</h2>
-        <div class="card folds">
-            @foreach (var group in person)
-            {
-                var open = Choices.OpenCards.Contains(group.Card.Id);
-                var left = group.Periods.Where(period => period.Status != "Used").ToArray();
-                var dollars = left.Where(period => period.HasDollarValue).Sum(period => period.Remaining);
-                <section class="fold" @key="group.Card.Id">
-                    <button class="fold-head" aria-expanded="@(open ? "true" : "false")" @onclick="() => Choices.Toggle(group.Card.Id)">
-                        <span class="fold-name">
-                            <span class="name">@group.Card.ProductName @(group.Card.LastFour is null ? "" : $"···{group.Card.LastFour}")</span>
-                            <span class="muted">
-                                @if (group.Periods.Count == 0)
+        @foreach (var person in shown.GroupBy(group => group.Card.PersonName))
+        {
+            <h2>@person.Key</h2>
+            <div class="card folds">
+                @foreach (var group in person)
+                {
+                    var open = Choices.OpenCards.Contains(group.Card.Id);
+                    var left = group.Periods.Where(period => period.Status != "Used").ToArray();
+                    var dollars = left.Where(period => period.HasDollarValue).Sum(period => period.Remaining);
+                    <section class="fold" @key="group.Card.Id">
+                        <button class="fold-head" aria-expanded="@(open ? "true" : "false")" @onclick="() => Choices.Toggle(group.Card.Id)">
+                            <span class="fold-name">
+                                <span class="name">@group.Card.ProductName @(group.Card.LastFour is null ? "" : $"···{group.Card.LastFour}")</span>
+                                <span class="muted">
+                                    @if (group.Periods.Count == 0)
+                                    {
+                                        <text>No recurring benefits</text>
+                                    }
+                                    else if (left.Length == 0)
+                                    {
+                                        <text>All @group.Periods.Count used</text>
+                                    }
+                                    else
+                                    {
+                                        <text>@left.Length of @group.Periods.Count to use · next ends @Format.Day(left.Min(period => period.End))</text>
+                                    }
+                                </span>
+                            </span>
+                            <span class="fold-side">
+                                @if (dollars > 0)
                                 {
-                                    <text>No recurring benefits</text>
+                                    <span>@Format.Money(dollars) left</span>
                                 }
-                                else if (left.Length == 0)
+                                else if (group.Periods.Count > 0 && left.Length == 0)
                                 {
-                                    <text>All @group.Periods.Count used</text>
+                                    <span class="chip done">used</span>
                                 }
-                                else
+                                @if (left.Length > 0 && left.Min(period => period.DaysLeft) is <= 7 and var days)
                                 {
-                                    <text>@left.Length of @group.Periods.Count to use · next ends @Format.Day(left.Min(period => period.End))</text>
+                                    <span class="chip @(days <= 2 ? "now" : "soon")">@Format.DaysLeft(days)</span>
                                 }
                             </span>
-                        </span>
-                        <span class="fold-side">
-                            @if (dollars > 0)
-                            {
-                                <span>@Format.Money(dollars) left</span>
-                            }
-                            else if (group.Periods.Count > 0 && left.Length == 0)
-                            {
-                                <span class="chip done">used</span>
-                            }
-                            @if (left.Length > 0 && left.Min(period => period.DaysLeft) is <= 7 and var days)
-                            {
-                                <span class="chip @(days <= 2 ? "now" : "soon")">@Format.DaysLeft(days)</span>
-                            }
-                        </span>
-                        <span class="fold-mark" aria-hidden="true">›</span>
-                    </button>
-                    @if (open)
-                    {
-                        <div class="fold-body">
-                            <p class="muted">Fee @Format.Money(group.Card.AnnualFee) on @Format.LongDay(group.Card.NextFeeDate)</p>
-                            @if (group.Periods.Count == 0)
-                            {
-                                <p class="muted">No recurring benefits to track on this card.</p>
-                            }
-                            @foreach (var period in group.Periods)
-                            {
-                                <PeriodRow @key="period.Id" Period="period" ShowNotes="true" OnChanged="LoadAsync" />
-                            }
-                            @if (group.Card.LinkedAccounts.Count == 0)
-                            {
-                                <p class="muted">Not linked to the feed, so nothing is detected for this card. Mark benefits by hand, or import a statement under Manage.</p>
-                            }
-                        </div>
-                    }
-                </section>
-            }
-        </div>
+                            <span class="fold-mark" aria-hidden="true">›</span>
+                        </button>
+                        @if (open)
+                        {
+                            <div class="fold-body">
+                                <p class="muted">Fee @Format.Money(group.Card.AnnualFee) on @Format.LongDay(group.Card.NextFeeDate)</p>
+                                @if (group.Periods.Count == 0)
+                                {
+                                    <p class="muted">No recurring benefits to track on this card.</p>
+                                }
+                                @foreach (var period in group.Periods)
+                                {
+                                    <PeriodRow @key="period.Id" Period="period" ShowNotes="true" OnChanged="LoadAsync" />
+                                }
+                                @if (group.Card.LinkedAccounts.Count == 0)
+                                {
+                                    <p class="muted">Not linked to the feed, so nothing is detected for this card. Mark benefits by hand, or import a statement under Manage.</p>
+                                }
+                            </div>
+                        }
+                    </section>
+                }
+            </div>
+        }
+        <WithoutBenefitsToggle Count="@_groups.Count(group => !group.Card.HasBenefits)" OnChanged="StateHasChanged" />
     }
-
-    <WithoutBenefitsToggle Count="@_groups.Count(group => !group.Card.HasBenefits)" OnChanged="StateHasChanged" />
 </Loader>
 
 @code {

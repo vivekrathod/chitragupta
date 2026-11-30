@@ -9,6 +9,10 @@ internal sealed class ViewChoices
     /// <summary>The cards opened on This period.</summary>
     public HashSet<Guid> OpenCards { get; } = [];
 
+    public bool GroupBenefitsByCategory { get; set; } = true;
+
+    public string BenefitCategory { get; set; } = "";
+
     /// <summary>Whether cards with nothing recurring to track are listed too.</summary>
     public bool ShowCardsWithoutBenefits { get; set; }
 
