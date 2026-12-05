@@ -106,6 +106,9 @@ p { margin: 6px 4px; }
 .card > .head > span { white-space: nowrap; }
 .card > .head > h3 { overflow-wrap: anywhere; }
 .muted { color: var(--muted); font-size: .88rem; }
+/* Which clock a benefit runs on, beside its name. It stays on one line as a unit, so a narrow phone
+   puts the whole label on the next line instead of splitting the name to make room. */
+.basis { color: var(--muted); font-weight: 400; white-space: nowrap; }
 /* A list of cards, one line each, that opens to show the card's benefits. */
 .card.folds { padding: 0 14px; }
 .fold { border-top: 1px solid var(--line); }
@@ -179,6 +182,8 @@ p { margin: 6px 4px; }
 .period { padding: 10px 0; border-top: 1px solid var(--line); }
 .period:first-of-type { border-top: 0; }
 .period .row { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+/* The name shrinks and wraps: a title carrying its clock would otherwise push the amount out. */
+.period .row > :first-child { min-width: 0; }
 .period .name { font-weight: 600; }
 .period .amount { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .bar { height: 6px; background: var(--track); border-radius: 3px; overflow: hidden; margin: 6px 0 4px; }

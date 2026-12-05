@@ -1,0 +1,15 @@
+@(Basis is { Length: > 0 } ? Name + " " : Name)@if (Basis is { Length: > 0 } basis)
+{
+    <span class="basis">· @basis</span>
+}
+
+@code {
+    /// <summary>The benefit's name as the row shows it.</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+
+    /// <summary>
+    /// Which clock the benefit runs on, from the server ("cardmember year, May–Apr"). Left out
+    /// when the terms do not say, so a benefit whose year is unknown keeps its plain name.
+    /// </summary>
+    [Parameter] public string? Basis { get; set; }
+}

@@ -124,6 +124,7 @@ internal sealed class TestCatalog : ICatalog
     public const string Preferred = "sapphire-preferred";
     public const string Reserve = "sapphire-reserve";
     public const string Travel = "sapphire-reserve:travel";
+    public const string Edit = "sapphire-preferred:edit";
     public const string Plain = "plain";
 
     private static readonly DateOnly Always = new(2000, 1, 1);
@@ -136,6 +137,7 @@ internal sealed class TestCatalog : ICatalog
         Benefit(Hotel, Gold, "Hotel credit", DetectionMode.Automatic, 100, Cadence.Annual, YearBasis.Cardmember),
         Benefit(Lounge, Gold, "Lounge passes", DetectionMode.Manual, 0, Cadence.Annual, YearBasis.Cardmember),
         Benefit(Travel, Reserve, "Travel credit", DetectionMode.Automatic, 300, Cadence.Annual, YearBasis.Cardmember),
+        Benefit(Edit, Preferred, "The Edit hotel credit", DetectionMode.Manual, 100, Cadence.Annual, YearBasis.Calendar),
     ];
 
     public IReadOnlyList<CardProduct> Products { get; } =

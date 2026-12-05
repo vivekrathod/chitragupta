@@ -437,6 +437,9 @@ public sealed class TrackerQueries(
                 return null;
             }
 
+            // The terms in force on the period's first day, which are the ones that made the period.
+            var terms = benefit.Terms.LastOrDefault(version => version.EffectiveFrom <= period.Range.Start) ?? benefit.Terms[0];
+
             return new PeriodDto(
                 period.Id,
                 card.Id,
@@ -454,7 +457,8 @@ public sealed class TrackerQueries(
                 period.StatusOn(Today).ToString(),
                 period.Range.End.DayNumber - Today.DayNumber,
                 period.HasDollarValue,
-                period.Usage.Any(entry => entry.Source == UsageSource.Manual));
+                period.Usage.Any(entry => entry.Source == UsageSource.Manual),
+                BenefitBasis.Of(terms.Cadence, terms.YearBasis, period.Range));
         }
     }
 }

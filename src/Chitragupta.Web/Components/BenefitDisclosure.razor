@@ -4,7 +4,7 @@
         <span class="soon-benefit-main">
             @if (ChildContent is null)
             {
-                <strong>@Period.BenefitName</strong>
+                <strong><BenefitTitle Name="@Period.BenefitName" Basis="@Period.Basis" /></strong>
                 @if (Period.BenefitId == "chase-sapphire-reserve:doordash-grocery" && Period.Amount == 20m)
                 {
                     <span class="muted">Two $10 promos, on separate orders</span>

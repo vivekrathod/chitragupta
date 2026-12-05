@@ -3,7 +3,7 @@
 <div class="period">
     <div class="row">
         <div>
-            <div class="name">@Period.BenefitName</div>
+            <div class="name"><BenefitTitle Name="@Period.BenefitName" Basis="@Period.Basis" /></div>
             @if (ShowCard)
             {
                 <div class="muted">@Period.CardName · @Period.PersonName</div>

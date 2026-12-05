@@ -1,5 +1,7 @@
 using Chitragupta.Application.Tests.Support;
+using Chitragupta.Application.Views;
 using Chitragupta.Contracts;
+using Chitragupta.Domain;
 using static Chitragupta.Application.Tests.Support.FakeFeed;
 
 namespace Chitragupta.Application.Tests;
@@ -73,6 +75,47 @@ public class ViewTests
             group.Periods.Select(period => period.BenefitName));
         var dining = group.Periods[0];
         Assert.Equal((10m, 4m, 6m), (dining.Amount, dining.Used, dining.Remaining));
+    }
+
+    [Fact]
+    public async Task Each_benefit_says_which_clock_its_year_runs_on()
+    {
+        await using var tracker = await Tracker.StartAsync("2026-11-25 10:00");
+        // Opened on the 1st of May, so this cardmember year runs from May to April.
+        await tracker.CardAsync(
+            product: TestCatalog.Reserve, accountName: "Sapphire Reserve (4820)", anniversary: "05-01", openedOn: "2024-05-01", person: "Sam");
+        await tracker.CardAsync(
+            product: TestCatalog.Preferred, accountId: "acct-2", accountName: "Sapphire Preferred (1234)", anniversary: "05-06", openedOn: "2025-05-06");
+        await tracker.CardAsync(accountId: "acct-3", accountName: "Gold Card (5678)");
+
+        var periods = (await tracker.Queries.GetThisPeriodAsync(Ct)).SelectMany(group => group.Periods).ToArray();
+
+        var travel = Assert.Single(periods, period => period.BenefitId == TestCatalog.Travel);
+        Assert.Equal((DateOnly.Parse("2026-05-01"), DateOnly.Parse("2027-04-30")), (travel.Start, travel.End));
+        Assert.Equal("cardmember year, May–Apr", travel.Basis);
+        // The label is display only: the same period, the same amount, nothing used.
+        Assert.Equal((300m, 0m, 300m), (travel.Amount, travel.Used, travel.Remaining));
+
+        var edit = Assert.Single(periods, period => period.BenefitId == TestCatalog.Edit);
+        Assert.Equal((DateOnly.Parse("2026-01-01"), DateOnly.Parse("2026-12-31")), (edit.Start, edit.End));
+        Assert.Equal("calendar year, Jan–Dec", edit.Basis);
+
+        Assert.Equal("monthly", Assert.Single(periods, period => period.BenefitId == TestCatalog.Dining).Basis);
+        // Twice a year is not a clock the screens name, so that title stays as it was.
+        Assert.Null(Assert.Single(periods, period => period.BenefitId == TestCatalog.Resy).Basis);
+    }
+
+    [Fact]
+    public void A_term_whose_year_is_unknown_gets_no_label()
+    {
+        var year = new DateRange(DateOnly.Parse("2026-05-01"), DateOnly.Parse("2027-04-30"));
+
+        Assert.Null(BenefitBasis.Of(Cadence.Annual, null, year));
+        Assert.Equal("cardmember year, May–Apr", BenefitBasis.Of(Cadence.Annual, YearBasis.Cardmember, year));
+        // The months come from the period, so a calendar year that is ever partial says what it covers.
+        Assert.Equal(
+            "calendar year, Jun–Dec",
+            BenefitBasis.Of(Cadence.Annual, YearBasis.Calendar, new DateRange(DateOnly.Parse("2026-06-01"), DateOnly.Parse("2026-12-31"))));
     }
 
     [Fact]

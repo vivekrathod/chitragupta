@@ -32,6 +32,10 @@ else
         var open = Choices.OpenBenefitOffers.Contains(offerKey);
         var rows = offer.ToArray();
         var left = rows.Where(row => row.Period.Status != "Used").ToArray();
+        // One basis for the whole section when every card's period runs on the same clock; otherwise
+        // each card's own row says which clock it runs on.
+        var bases = rows.Select(row => row.Period.Basis ?? "").Distinct().ToArray();
+        var sharedBasis = bases.Length == 1 ? bases[0] : "";
         var dollars = left.Where(row => row.Period.HasDollarValue).Sum(row => row.Period.Remaining);
         var cardCount = rows.Select(row => row.Card.Id).Distinct().Count();
         var cardLabel = cardCount == 1 ? "1 card" : $"{cardCount} cards";
@@ -41,7 +45,7 @@ else
                 <button type="button" class="fold-head benefit-options-head" aria-expanded="@(open ? "true" : "false")" aria-controls="@bodyId"
                         @onclick="() => Choices.ToggleBenefitOffer(offerKey)">
                     <span class="fold-name">
-                        <span class="name">@offer.Key</span>
+                        <span class="name"><BenefitTitle Name="@offer.Key" Basis="@sharedBasis" /></span>
                         <span class="muted">
                             @if (left.Length == 0)
                             {
@@ -111,10 +115,11 @@ else
                                 var variant = row.Period.BenefitName.StartsWith(offer.Key + " ", StringComparison.OrdinalIgnoreCase)
                                     ? row.Period.BenefitName[(offer.Key.Length + 1)..]
                                     : row.Period.BenefitName;
+                                var rowBasis = sharedBasis.Length > 0 ? null : row.Period.Basis;
                                 <BenefitDisclosure @key="row.Period.Id" Period="row.Period" OnChanged="OnChanged">
                                     @if (multiple)
                                     {
-                                        <span>@variant</span>
+                                        <span><BenefitTitle Name="@variant" Basis="@rowBasis" /></span>
                                     }
                                     else
                                     {
@@ -122,7 +127,11 @@ else
                                         <span class="muted">@card.PersonName</span>
                                         @if (!string.Equals(offer.Key, row.Period.BenefitName, StringComparison.OrdinalIgnoreCase))
                                         {
-                                            <span class="muted">@variant</span>
+                                            <span class="muted"><BenefitTitle Name="@variant" Basis="@rowBasis" /></span>
+                                        }
+                                        else if (rowBasis is { Length: > 0 })
+                                        {
+                                            <span class="muted basis">· @rowBasis</span>
                                         }
                                     }
                                 </BenefitDisclosure>

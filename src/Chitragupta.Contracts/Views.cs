@@ -33,6 +33,11 @@ public sealed record CardDto(
     IReadOnlyList<string> LinkedAccounts,
     bool HasBenefits = true);
 
+/// <summary>
+/// One period of one benefit. <c>Basis</c> says which clock the benefit runs on, in the words the
+/// screens put after its name: "cardmember year, May–Apr", "calendar year, Jan–Dec" or "monthly".
+/// It is null when the catalog's terms do not say, so no label is invented for them.
+/// </summary>
 public sealed record PeriodDto(
     Guid Id,
     Guid CardId,
@@ -50,7 +55,8 @@ public sealed record PeriodDto(
     string Status,
     int DaysLeft,
     bool HasDollarValue,
-    bool HasManualUsage);
+    bool HasManualUsage,
+    string? Basis = null);
 
 public sealed record CardPeriodsDto(CardDto Card, IReadOnlyList<PeriodDto> Periods);
 
