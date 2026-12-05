@@ -28,6 +28,8 @@ internal sealed class TrackerDbContext(DbContextOptions<TrackerDbContext> option
 
     public DbSet<IgnoreKeywordRow> IgnoreKeywords => Set<IgnoreKeywordRow>();
 
+    public DbSet<DismissalBatchRow> DismissalBatches => Set<DismissalBatchRow>();
+
     public DbSet<SyncRunRow> SyncRuns => Set<SyncRunRow>();
 
     public DbSet<ReminderRow> Reminders => Set<ReminderRow>();
@@ -104,6 +106,12 @@ internal sealed class TrackerDbContext(DbContextOptions<TrackerDbContext> option
         {
             keyword.ToTable("IgnoreKeywords");
             keyword.HasKey(row => row.Keyword);
+        });
+
+        model.Entity<DismissalBatchRow>(batch =>
+        {
+            batch.ToTable("DismissalBatches");
+            batch.HasIndex(row => row.At);
         });
 
         model.Entity<SyncRunRow>(run =>

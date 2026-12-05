@@ -30,18 +30,64 @@
         }
     }
 
+    @if (_done is { } done)
+    {
+        <div class="note review-done" role="status">
+            <div>@done.Message</div>
+            @if (done.BatchId is { } batchId)
+            {
+                <div class="actions">
+                    <button disabled="@_busy" @onclick="() => UndoAsync(batchId)">Undo</button>
+                </div>
+            }
+        </div>
+    }
+    else if (_queue?.LastDismissal is { } last)
+    {
+        <p class="muted review-last">
+            Last sweep: @Plural(last.Dismissed, "credit") marked not a benefit, @Format.Time(last.At).
+            <button class="quiet" disabled="@_busy" @onclick="() => UndoAsync(last.Id)">Undo</button>
+        </p>
+    }
+
     @if (_items!.Count > 0)
     {
         <h2>Credits (@_items.Count)</h2>
-        @foreach (var item in _items)
+        @if (_queue!.UnmatchedCount > 1)
         {
-            <ReviewItemCard @key="item.Id" Item="item" OnChanged="LoadAsync" />
+            <div class="review-sweep">
+                @if (_confirm == AllKey)
+                {
+                    <div class="actions">
+                        <span>Dismiss @Plural(_queue.UnmatchedCount, "item")?</span>
+                        <button class="primary" disabled="@_busy" @onclick="DismissAllUnmatchedAsync">Yes, dismiss @_queue.UnmatchedCount</button>
+                        <button class="quiet" disabled="@_busy" @onclick="() => _confirm = null">Cancel</button>
+                    </div>
+                }
+                else
+                {
+                    <div class="actions">
+                        <button disabled="@_busy" @onclick="() => _confirm = AllKey">Not a benefit — all @_queue.UnmatchedCount that matched nothing</button>
+                    </div>
+                }
+                <div class="muted">@Format.Money(_queue.UnmatchedTotal) in credits that matched no benefit. Suggested matches and warnings are left for you to answer one by one.</div>
+            </div>
+        }
+        @foreach (var (group, index) in _queue.Groups.Select((group, index) => (group, index)))
+        {
+            <ReviewGroup @key="group.Key" Group="group" Index="index" Busy="_busy" Confirming="@(_confirm == group.Key)"
+                         OnConfirm="key => _confirm = key" OnDismiss="DismissGroupAsync" OnChanged="LoadAsync" />
         }
     }
 </Loader>
 
 @code {
+    private const string AllKey = "\u0000all";
+
     private IReadOnlyList<ReviewItemDto>? _items;
+    private ReviewQueueDto? _queue;
+    private string? _confirm;
+    private (string Message, Guid? BatchId)? _done;
     private IReadOnlyList<NewAccountDto>? _accounts;
     private IReadOnlyList<PersonDto>? _people;
     private IReadOnlyList<CardDto>? _cards;
@@ -61,7 +107,8 @@
             _people = await Api.GetAsync<IReadOnlyList<PersonDto>>("api/people");
             _cards = (await Api.GetAsync<IReadOnlyList<CardDto>>("api/cards")).Where(card => card.ClosedOn is null).ToArray();
             _accounts = await Api.GetAsync<IReadOnlyList<NewAccountDto>>("api/accounts/new");
-            _items = await Api.GetAsync<IReadOnlyList<ReviewItemDto>>("api/review");
+            _queue = await Api.GetAsync<ReviewQueueDto>("api/review/groups");
+            _items = _queue.Groups.SelectMany(group => group.Items).ToArray();
             _error = null;
         }
         catch (Exception failure) when (failure is ApiException or HttpRequestException)
@@ -69,6 +116,67 @@
             _error = Format.Failure(failure);
         }
     }
+
+    private Task DismissGroupAsync(ReviewGroupDto group) => DismissAsync([Unmatched(group)]);
+
+    // Every group's keyword comes along, so the same merchants are skipped from now on as well.
+    private Task DismissAllUnmatchedAsync() =>
+        DismissAsync(_queue!.Groups.Where(group => group.UnmatchedCount > 0).Select(Unmatched).ToArray());
+
+    private static BulkDismissGroup Unmatched(ReviewGroupDto group) => new(
+        group.Items.Where(item => item.Reason == "Unmatched").Select(item => item.Id).ToArray(), group.Keyword);
+
+    private async Task DismissAsync(IReadOnlyList<BulkDismissGroup> groups)
+    {
+        _busy = true;
+        try
+        {
+            var result = await Api.PostAsync<BulkDismissResultDto>("api/review/dismiss", new BulkDismissRequest(groups));
+            var message = $"{Plural(result.Dismissed, "credit")} marked not a benefit.";
+            if (result.AlsoCleared > 0)
+            {
+                message += $" {Plural(result.AlsoCleared, "more credit")} with the same words left the list too.";
+            }
+
+            if (result.KeywordsAdded.Count > 0)
+            {
+                message += $" Skipped from now on: {string.Join(", ", result.KeywordsAdded.Select(keyword => $"“{keyword}”"))}.";
+            }
+
+            _done = (message, result.BatchId);
+            _confirm = null;
+            await LoadAsync();
+        }
+        catch (Exception failure) when (failure is ApiException or HttpRequestException)
+        {
+            _error = Format.Failure(failure);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task UndoAsync(Guid batchId)
+    {
+        _busy = true;
+        try
+        {
+            var result = await Api.PostAsync<UndoDismissalResultDto>("api/review/undo", new UndoDismissalRequest(batchId));
+            _done = ($"Undone: {Plural(result.Restored, "credit")} back in the list.", null);
+            await LoadAsync();
+        }
+        catch (Exception failure) when (failure is ApiException or HttpRequestException)
+        {
+            _error = Format.Failure(failure);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static string Plural(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
 
     private async Task DismissNotCardsAsync()
     {

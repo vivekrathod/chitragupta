@@ -175,6 +175,30 @@ namespace Chitragupta.Infrastructure.Persistence.Migrations
                     b.ToTable("Cards", (string)null);
                 });
 
+            modelBuilder.Entity("Chitragupta.Infrastructure.Persistence.DismissalBatchRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("At")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Keywords")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TransactionIds")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("At");
+
+                    b.ToTable("DismissalBatches", (string)null);
+                });
+
             modelBuilder.Entity("Chitragupta.Infrastructure.Persistence.FeedAccountRow", b =>
                 {
                     b.Property<Guid>("Id")

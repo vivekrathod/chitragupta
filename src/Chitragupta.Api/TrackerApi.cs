@@ -58,6 +58,11 @@ internal static class TrackerApi
             await review.DismissAsync(id, request.IgnoreKeyword, ct);
             return Results.NoContent();
         });
+        api.MapGet("/review/groups", (ReviewService review, CancellationToken ct) => review.GetGroupedQueueAsync(ct));
+        api.MapPost("/review/dismiss", (BulkDismissRequest request, ReviewService review, CancellationToken ct) =>
+            review.DismissManyAsync(request, ct));
+        api.MapPost("/review/undo", (UndoDismissalRequest request, ReviewService review, CancellationToken ct) =>
+            review.UndoDismissalAsync(request.BatchId, ct));
         api.MapPost("/review/{id:guid}/acknowledge", async (Guid id, ReviewService review, CancellationToken ct) =>
         {
             await review.AcknowledgeAsync(id, ct);

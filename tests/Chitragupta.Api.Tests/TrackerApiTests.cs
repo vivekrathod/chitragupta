@@ -150,6 +150,70 @@ public sealed class TrackerApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Credits_that_matched_nothing_are_dismissed_per_merchant_in_one_call_and_the_sweep_can_be_undone()
+    {
+        var person = await PostAsync<PersonDto>("/api/people", new AddPersonRequest("Alex"));
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var first = await PostAsync<Guid>("/api/cards", new AddCardRequest(person.Id, "chase-sapphire-preferred", today.AddYears(-2), null, null, "1111", null));
+        var second = await PostAsync<Guid>("/api/cards", new AddCardRequest(person.Id, "chase-sapphire-preferred", today.AddYears(-2), null, null, "2222", null));
+        var day = today.AddDays(-3);
+        // Chase writes credits as negatives. The hotel credit matches the catalog's unchecked rule and waits as a suggestion.
+        await UploadAsync(first, $"""
+            Date,Description,Amount
+            {day:MM/dd/yyyy},AMAZON MKTPLACE PMTS     Amzn.com/billWA,-16.40
+            {day:MM/dd/yyyy},AMAZON MKTPLACE PMTS     Amzn.com/billWA,-18.54
+            {day:MM/dd/yyyy},ALASKA AIR  0272167062714SEATTLE      WA,-116.99
+            {day:MM/dd/yyyy},ALASKA AIR  0272167062721SEATTLE      WA,-116.99
+            {day:MM/dd/yyyy},CHASE TRAVEL HOTEL CREDIT,-50.00
+            """);
+        await UploadAsync(second, $"""
+            Date,Description,Amount
+            {day:MM/dd/yyyy},AMAZON MKTPLACE PMTS Amzn.com/billWA,-8.56
+            """);
+        var periodsBefore = await GetAsync<List<CardPeriodsDto>>("/api/this-period");
+
+        var queue = await GetAsync<ReviewQueueDto>("/api/review/groups");
+        Assert.Equal(6, (await GetAsync<List<ReviewItemDto>>("/api/review")).Count);
+        Assert.Equal(5, queue.UnmatchedCount);
+        var amazon = Assert.Single(queue.Groups, group => group.Key == "AMAZON MKTPLACE");
+        Assert.Equal((3, 43.50m, "AMAZON MKTPLACE"), (amazon.Count, amazon.Total, amazon.Keyword));
+        var alaska = Assert.Single(queue.Groups, group => group.Key == "ALASKA AIR");
+        Assert.Equal((2, "ALASKA AIR 027"), (alaska.UnmatchedCount, alaska.Keyword));
+        var suggested = Assert.Single(queue.Groups.SelectMany(group => group.Items), item => item.Reason == "Suggested");
+
+        // A suggestion is never part of a sweep.
+        var refused = await _client.PostAsJsonAsync(
+            "/api/review/dismiss", new BulkDismissRequest([new BulkDismissGroup([suggested.Id, amazon.Items[0].Id], null)]), Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains("Suggested", await DetailAsync(refused));
+
+        var groups = queue.Groups.Where(group => group.UnmatchedCount > 0)
+            .Select(group => new BulkDismissGroup(group.Items.Where(item => item.Reason == "Unmatched").Select(item => item.Id).ToArray(), group.Keyword))
+            .ToArray();
+        var dry = await PostAsync<BulkDismissResultDto>("/api/review/dismiss", new BulkDismissRequest(groups, DryRun: true));
+        Assert.Equal((true, 5, (Guid?)null), (dry.DryRun, dry.Dismissed, dry.BatchId));
+        Assert.Equal(6, (await GetAsync<List<ReviewItemDto>>("/api/review")).Count);
+
+        var done = await PostAsync<BulkDismissResultDto>("/api/review/dismiss", new BulkDismissRequest(groups));
+        Assert.Equal(5, done.Dismissed);
+        Assert.Equal(["AMAZON MKTPLACE", "ALASKA AIR 027"], done.KeywordsAdded);
+        var left = await GetAsync<ReviewQueueDto>("/api/review/groups");
+        Assert.Equal(suggested.Id, Assert.Single(left.Groups.SelectMany(group => group.Items)).Id);
+        Assert.Equal((0, done.BatchId, 5), (left.UnmatchedCount, left.LastDismissal?.Id, left.LastDismissal?.Dismissed));
+        Assert.Equivalent(periodsBefore, await GetAsync<List<CardPeriodsDto>>("/api/this-period"), strict: true);
+
+        var undone = await PostAsync<UndoDismissalResultDto>("/api/review/undo", new UndoDismissalRequest(done.BatchId!.Value));
+        Assert.Equal(5, undone.Restored);
+        Assert.Equal(["ALASKA AIR 027", "AMAZON MKTPLACE"], undone.KeywordsRemoved.Order());
+        Assert.Equal(6, (await GetAsync<List<ReviewItemDto>>("/api/review")).Count);
+        Assert.Null((await GetAsync<ReviewQueueDto>("/api/review/groups")).LastDismissal);
+        Assert.Equivalent(periodsBefore, await GetAsync<List<CardPeriodsDto>>("/api/this-period"), strict: true);
+
+        var again = await _client.PostAsJsonAsync("/api/review/undo", new UndoDismissalRequest(done.BatchId.Value), Ct);
+        Assert.Equal(HttpStatusCode.NotFound, again.StatusCode);
+    }
+
+    [Fact]
     public async Task Bad_requests_come_back_as_problem_details()
     {
         var person = await PostAsync<PersonDto>("/api/people", new AddPersonRequest("Alex"));
@@ -279,6 +343,12 @@ public sealed class TrackerApiTests : IDisposable
         var finish = await withClient.PostAsJsonAsync("/api/email/sign-in/complete", new CompleteEmailSignInRequest("not-the-state", "made-up"), Ct);
         Assert.Equal(HttpStatusCode.BadRequest, finish.StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await withClient.DeleteAsync("/api/email", Ct)).StatusCode);
+    }
+
+    private async Task UploadAsync(Guid cardId, string csv)
+    {
+        var upload = await _client.PostAsync($"/api/cards/{cardId}/statements", new StringContent(csv + "\n", Encoding.UTF8, "text/csv"), Ct);
+        upload.EnsureSuccessStatusCode();
     }
 
     private async Task<T> GetAsync<T>(string url) => (await _client.GetFromJsonAsync<T>(url, Ct))!;

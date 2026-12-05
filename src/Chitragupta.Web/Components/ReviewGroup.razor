@@ -1,0 +1,102 @@
+@inject TrackerClient Api
+
+@{
+    var bodyId = $"review-group-{Index}";
+    // The person's name keeps its separator, so a narrow screen never leaves "·" at a line's end.
+    var cards = Group.Items.Select(item => $"{item.CardName}\u00a0·\u00a0{item.PersonName}").Distinct().ToArray();
+}
+<section class="card review-group">
+    <button type="button" class="fold-head" aria-expanded="@(_open ? "true" : "false")" aria-controls="@bodyId" @onclick="() => _open = !_open">
+        <span class="fold-name">
+            <span class="name">@Group.Key</span>
+            <span class="muted">@Plural(Group.Count, "credit") · @(cards.Length == 1 ? cards[0] : $"{cards.Length} cards")</span>
+        </span>
+        <span class="fold-side">
+            <span>@Format.Money(Group.Total)</span>
+            @if (Group.UnmatchedCount < Group.Count)
+            {
+                <span class="chip soon">@(Group.Count - Group.UnmatchedCount) to check</span>
+            }
+        </span>
+        <span class="fold-mark" aria-hidden="true">›</span>
+    </button>
+
+    @if (Group.UnmatchedCount > 0)
+    {
+        <div class="review-group-bulk">
+            @if (Confirming)
+            {
+                <div class="actions">
+                    <span>Dismiss @Plural(Group.UnmatchedCount, "item")?</span>
+                    <button class="primary" disabled="@Busy" @onclick="() => OnDismiss.InvokeAsync(Group)">Yes, dismiss @Group.UnmatchedCount</button>
+                    <button class="quiet" disabled="@Busy" @onclick="() => OnConfirm.InvokeAsync(null)">Cancel</button>
+                </div>
+            }
+            else
+            {
+                <div class="actions">
+                    <button disabled="@Busy" @onclick="() => OnConfirm.InvokeAsync(Group.Key)">@BulkLabel</button>
+                </div>
+            }
+            <div class="muted">
+                @if (Group.Keyword is not null)
+                {
+                    <text>Credits containing “@Group.Keyword” are skipped from now on, on every card.</text>
+                }
+                else
+                {
+                    <text>Only these; nothing is remembered for next time, because @Group.KeywordNote</text>
+                }
+                @if (Group.Count - Group.UnmatchedCount == 1)
+                {
+                    <text> The other one needs an answer of its own.</text>
+                }
+                else if (Group.UnmatchedCount < Group.Count)
+                {
+                    <text> The other @(Group.Count - Group.UnmatchedCount) need an answer of their own.</text>
+                }
+            </div>
+        </div>
+    }
+
+    @if (_open)
+    {
+        <div class="fold-body" id="@bodyId">
+            @foreach (var item in Group.Items)
+            {
+                <ReviewItemCard @key="item.Id" Item="item" OnChanged="OnChanged" />
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private bool _open;
+
+    [Parameter, EditorRequired] public ReviewGroupDto Group { get; set; } = null!;
+
+    [Parameter] public int Index { get; set; }
+
+    [Parameter] public bool Confirming { get; set; }
+
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>Asks the page to show this group's confirmation (its key) or to hide it (null).</summary>
+    [Parameter] public EventCallback<string?> OnConfirm { get; set; }
+
+    [Parameter] public EventCallback<ReviewGroupDto> OnDismiss { get; set; }
+
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private string BulkLabel => Group.UnmatchedCount switch
+    {
+        > 1 => $"Not a benefit — all {Group.UnmatchedCount} like this",
+        _ when Group.Keyword is not null => "Not a benefit — and any like it later",
+        _ => "Not a benefit",
+    };
+
+    // A group with a question beyond "matched nothing" starts open, so that question is in view.
+    protected override void OnInitialized() => _open = Group.UnmatchedCount < Group.Count;
+
+    private static string Plural(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
+}

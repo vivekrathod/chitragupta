@@ -35,6 +35,18 @@ public sealed record AssignReviewRequest(string BenefitId, string? Keyword);
 /// <summary>Says a credit is not a benefit. A keyword also ignores similar descriptions from now on.</summary>
 public sealed record DismissReviewRequest(string? IgnoreKeyword);
 
+/// <summary>
+/// Says several credits are not benefits at once, one group per merchant. A group's keyword is
+/// skipped from now on, on every card. Only credits that matched nothing are accepted. A dry run
+/// answers what would happen and changes nothing.
+/// </summary>
+public sealed record BulkDismissRequest(IReadOnlyList<BulkDismissGroup> Groups, bool DryRun = false);
+
+public sealed record BulkDismissGroup(IReadOnlyList<Guid> ItemIds, string? Keyword);
+
+/// <summary>Takes back a bulk dismissal: its credits return to the queue and its keywords are forgotten.</summary>
+public sealed record UndoDismissalRequest(Guid BatchId);
+
 /// <summary>Sets a miles or points balance by hand, as it stands now. The expiry day is optional.</summary>
 public sealed record RecordBalanceRequest(Guid PersonId, string Program, long Amount, DateOnly? ExpiresOn);
 

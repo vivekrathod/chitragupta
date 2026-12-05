@@ -84,6 +84,22 @@ public interface ITrackerStore
 
     Task AddLearnedIgnoreKeywordAsync(string keyword, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Marks the transactions "not a benefit" and adds the ignore keywords, in one write, and keeps
+    /// the batch for an undo. A transaction that already has a decision and a keyword already known
+    /// are left as they are and not recorded in the batch. Returns the batch as stored.
+    /// </summary>
+    Task<DismissalBatch> SaveDismissalAsync(DismissalBatch batch, CancellationToken cancellationToken);
+
+    Task<DismissalBatch?> GetLatestDismissalAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Takes a batch back: its "not a benefit" decisions that still stand and its keywords are removed,
+    /// then the batch. Returns what was removed, or null when there is no such batch.
+    /// </summary>
+    Task<(IReadOnlyList<Guid> TransactionIds, IReadOnlyList<string> Keywords)?> UndoDismissalAsync(
+        Guid batchId, CancellationToken cancellationToken);
+
     // Sync log
     Task AddSyncRunAsync(SyncRun run, CancellationToken cancellationToken);
 

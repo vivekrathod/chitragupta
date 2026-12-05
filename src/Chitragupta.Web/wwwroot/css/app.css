@@ -174,6 +174,22 @@ p { margin: 6px 4px; }
     .soon-benefit-detail { padding-left: 0; }
 }
 
+/* Review: credits grouped by merchant, with one "not a benefit" for the whole group. */
+.review-sweep { margin: 0 4px 12px; }
+.review-sweep .actions, .review-group-bulk .actions { margin-top: 0; }
+.review-sweep .muted, .review-group-bulk .muted { margin-top: 4px; }
+.review-group { padding: 0 14px; }
+.review-group .fold-head { min-height: 52px; }
+.review-group .fold-head .fold-side { font-size: .9rem; }
+.review-group-bulk { padding: 0 0 12px; }
+.review-group-bulk button, .review-sweep button { min-height: 40px; }
+.review-group .fold-body { border-top: 1px solid var(--line); padding-top: 10px; }
+.review-group .fold-body > .card { margin: 0 0 8px; background: var(--bg, var(--surface)); }
+.review-group .fold-body > .card:last-child { margin-bottom: 0; }
+.review-done .actions { margin-top: 6px; }
+.review-last { margin: 0 4px 10px; }
+.review-last button.quiet { padding: 2px 4px; }
+
 .empty { color: var(--muted); text-align: center; padding: 28px 12px; }
 .error { background: color-mix(in srgb, var(--bad) 14%, var(--surface)); border: 1px solid var(--bad); color: var(--text); border-radius: 10px; padding: 10px 12px; margin: 0 0 12px; }
 .note { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0 0 12px; }

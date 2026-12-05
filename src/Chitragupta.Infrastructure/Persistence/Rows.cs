@@ -167,6 +167,19 @@ internal sealed class IgnoreKeywordRow
     public string Keyword { get; set; } = "";
 }
 
+internal sealed class DismissalBatchRow
+{
+    public Guid Id { get; set; }
+
+    public DateTimeOffset At { get; set; }
+
+    /// <summary>JSON array of transaction ids.</summary>
+    public string TransactionIds { get; set; } = "[]";
+
+    /// <summary>JSON array of the ignore keywords this batch added.</summary>
+    public string Keywords { get; set; } = "[]";
+}
+
 internal sealed class SyncRunRow
 {
     public Guid Id { get; set; }

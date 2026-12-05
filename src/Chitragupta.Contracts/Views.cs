@@ -80,6 +80,44 @@ public sealed record ReviewItemDto(
     string? BenefitName,
     IReadOnlyList<BenefitChoiceDto> Benefits);
 
+/// <summary>The review queue grouped by merchant, with what can be dismissed in one go.</summary>
+public sealed record ReviewQueueDto(
+    IReadOnlyList<ReviewGroupDto> Groups,
+    int UnmatchedCount,
+    decimal UnmatchedTotal,
+    DismissalBatchDto? LastDismissal);
+
+/// <summary>
+/// The credits from one merchant. <c>UnmatchedCount</c> is how many matched nothing: only those
+/// are dismissed together. <c>Keyword</c> is what would be skipped from now on, or null with
+/// <c>KeywordNote</c> saying why nothing safe could be remembered.
+/// </summary>
+public sealed record ReviewGroupDto(
+    string Key,
+    int Count,
+    decimal Total,
+    int UnmatchedCount,
+    decimal UnmatchedTotal,
+    string? Keyword,
+    string? KeywordNote,
+    IReadOnlyList<ReviewItemDto> Items);
+
+public sealed record DismissalBatchDto(Guid Id, DateTimeOffset At, int Dismissed, IReadOnlyList<string> Keywords);
+
+/// <summary>
+/// What a bulk dismissal did, or would do on a dry run. <c>AlsoCleared</c> is credits outside the
+/// request that the new keywords skip as well. <c>BatchId</c> undoes it; it is null on a dry run.
+/// </summary>
+public sealed record BulkDismissResultDto(
+    Guid? BatchId,
+    bool DryRun,
+    int Dismissed,
+    int AlsoCleared,
+    IReadOnlyList<string> KeywordsAdded,
+    IReadOnlyList<string> KeywordsSkipped);
+
+public sealed record UndoDismissalResultDto(int Restored, IReadOnlyList<string> KeywordsRemoved);
+
 public sealed record NewAccountDto(
     Guid Id,
     string Feed,

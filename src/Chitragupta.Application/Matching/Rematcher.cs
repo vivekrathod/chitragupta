@@ -33,19 +33,48 @@ public sealed class Rematcher(ITrackerStore store, ICatalog catalog, IClock cloc
         return new DateRange(settings.TrackingStart ?? today.AddYears(-1), today.AddDays(settings.HorizonDays));
     }
 
-    private async Task RematchAsync(Card card, SharedInputs inputs, CancellationToken cancellationToken)
+    /// <summary>
+    /// What matching would give across every card with some more "not a benefit" decisions and
+    /// ignore keywords, without saving anything: for checking a change before making it. Usage is
+    /// named by benefit and period start, so a period not stored yet compares equal between runs.
+    /// </summary>
+    public async Task<MatchPreview> PreviewAsync(
+        IReadOnlyCollection<Guid> notABenefit, IReadOnlyCollection<string> moreIgnoreKeywords, CancellationToken cancellationToken)
     {
-        var stored = await store.GetPeriodsAsync(card.Id, cancellationToken);
-        var (periods, obsolete) = Reconcile(card, stored);
-
-        var sources = new List<(FeedAccount, IReadOnlyList<StoredTransaction>)>();
-        foreach (var account in inputs.Accounts.Where(account => account.CardId == card.Id))
+        var shared = await LoadSharedInputsAsync(cancellationToken);
+        var pins = new Dictionary<Guid, string?>(shared.Options.Pins);
+        foreach (var transactionId in notABenefit)
         {
-            sources.Add((account, await store.GetTransactionsAsync(account.Id, cancellationToken)));
+            pins[transactionId] = null;
         }
 
-        var transactions = FeedPrecedence.Merge(card.Id, sources, clock.Today);
-        var result = Matcher.Match(transactions, periods, inputs.Rules, inputs.Options);
+        var inputs = shared with
+        {
+            Options = new MatchOptions
+            {
+                IgnoreKeywords = [.. shared.Options.IgnoreKeywords, .. moreIgnoreKeywords],
+                GraceDays = shared.Options.GraceDays,
+                Pins = pins,
+            },
+        };
+
+        var counted = new HashSet<(Guid, string, DateOnly, Money)>();
+        var open = new HashSet<ReviewFlag>();
+        foreach (var card in await store.GetCardsAsync(cancellationToken))
+        {
+            var (periods, _, result) = await MatchAsync(card, inputs, cancellationToken);
+            var byId = periods.ToDictionary(period => period.Id);
+            counted.UnionWith(result.Allocations.Select(allocation =>
+                (allocation.TransactionId, byId[allocation.PeriodId].BenefitId, byId[allocation.PeriodId].Range.Start, allocation.Amount)));
+            open.UnionWith(result.Review.Where(flag => !inputs.Acknowledged.Contains((flag.TransactionId, flag.Reason))));
+        }
+
+        return new MatchPreview(counted, open);
+    }
+
+    private async Task RematchAsync(Card card, SharedInputs inputs, CancellationToken cancellationToken)
+    {
+        var (periods, obsolete, result) = await MatchAsync(card, inputs, cancellationToken);
 
         var byId = periods.ToDictionary(period => period.Id);
         foreach (var allocation in result.Allocations)
@@ -60,6 +89,22 @@ public sealed class Rematcher(ITrackerStore store, ICatalog catalog, IClock cloc
         await store.DeletePeriodsAsync(obsolete, cancellationToken);
         await store.SavePeriodsAsync(periods, cancellationToken);
         await store.ReplaceReviewItemsAsync(card.Id, open, cancellationToken);
+    }
+
+    private async Task<(IReadOnlyList<BenefitPeriod> Periods, IReadOnlyList<Guid> Obsolete, MatchResult Result)> MatchAsync(
+        Card card, SharedInputs inputs, CancellationToken cancellationToken)
+    {
+        var stored = await store.GetPeriodsAsync(card.Id, cancellationToken);
+        var (periods, obsolete) = Reconcile(card, stored);
+
+        var sources = new List<(FeedAccount, IReadOnlyList<StoredTransaction>)>();
+        foreach (var account in inputs.Accounts.Where(account => account.CardId == card.Id))
+        {
+            sources.Add((account, await store.GetTransactionsAsync(account.Id, cancellationToken)));
+        }
+
+        var transactions = FeedPrecedence.Merge(card.Id, sources, clock.Today);
+        return (periods, obsolete, Matcher.Match(transactions, periods, inputs.Rules, inputs.Options));
     }
 
     /// <summary>
@@ -140,3 +185,8 @@ public sealed class Rematcher(ITrackerStore store, ICatalog catalog, IClock cloc
         MatchOptions Options,
         IReadOnlySet<(Guid, ReviewReason)> Acknowledged);
 }
+
+/// <summary>A replay's outcome: each credit counted (transaction, benefit, period start, amount) and each open question.</summary>
+public sealed record MatchPreview(
+    IReadOnlySet<(Guid TransactionId, string BenefitId, DateOnly PeriodStart, Money Amount)> Counted,
+    IReadOnlySet<ReviewFlag> Open);

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Chitragupta.Application.Feeds;
 using Chitragupta.Application.Ports;
 using Chitragupta.Application.Review;
@@ -399,6 +400,63 @@ internal sealed class SqliteTrackerStore(IDbContextFactory<TrackerDbContext> con
         }
     }
 
+    public async Task<DismissalBatch> SaveDismissalAsync(DismissalBatch batch, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        var ids = batch.TransactionIds.Distinct().ToArray();
+        var decided = await db.Pins.Where(pin => ids.Contains(pin.TransactionId)).Select(pin => pin.TransactionId).ToListAsync(cancellationToken);
+        var marked = ids.Except(decided).ToArray();
+        db.Pins.AddRange(marked.Select(id => new PinRow { TransactionId = id, BenefitId = null }));
+
+        var wanted = batch.Keywords.Distinct(StringComparer.Ordinal).ToArray();
+        var known = await db.IgnoreKeywords.Where(row => wanted.Contains(row.Keyword)).Select(row => row.Keyword).ToListAsync(cancellationToken);
+        var added = wanted.Except(known, StringComparer.Ordinal).ToArray();
+        db.IgnoreKeywords.AddRange(added.Select(keyword => new IgnoreKeywordRow { Keyword = keyword }));
+
+        var stored = batch with { TransactionIds = marked, Keywords = added };
+        db.DismissalBatches.Add(new DismissalBatchRow
+        {
+            Id = stored.Id,
+            At = stored.At,
+            TransactionIds = JsonSerializer.Serialize(stored.TransactionIds),
+            Keywords = JsonSerializer.Serialize(stored.Keywords),
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        return stored;
+    }
+
+    public async Task<DismissalBatch?> GetLatestDismissalAsync(CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        var row = await db.DismissalBatches.AsNoTracking().OrderByDescending(batch => batch.At).FirstOrDefaultAsync(cancellationToken);
+        return row is null ? null : ToDismissalBatch(row);
+    }
+
+    public async Task<(IReadOnlyList<Guid> TransactionIds, IReadOnlyList<string> Keywords)?> UndoDismissalAsync(
+        Guid batchId, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        var row = await db.DismissalBatches.FindAsync([batchId], cancellationToken);
+        if (row is null)
+        {
+            return null;
+        }
+
+        var batch = ToDismissalBatch(row);
+        var ids = batch.TransactionIds.ToArray();
+        // A credit decided differently since then keeps that later decision.
+        var pins = await db.Pins.Where(pin => ids.Contains(pin.TransactionId) && pin.BenefitId == null).ToListAsync(cancellationToken);
+        db.Pins.RemoveRange(pins);
+
+        var words = batch.Keywords.ToArray();
+        var keywords = await db.IgnoreKeywords.Where(keyword => words.Contains(keyword.Keyword)).ToListAsync(cancellationToken);
+        db.IgnoreKeywords.RemoveRange(keywords);
+
+        db.DismissalBatches.Remove(row);
+        await db.SaveChangesAsync(cancellationToken);
+        return (pins.Select(pin => pin.TransactionId).ToArray(), keywords.Select(keyword => keyword.Keyword).ToArray());
+    }
+
     // Sync log
 
     public async Task AddSyncRunAsync(SyncRun run, CancellationToken cancellationToken)
@@ -620,6 +678,12 @@ internal sealed class SqliteTrackerStore(IDbContextFactory<TrackerDbContext> con
             ToolVersion = row.ToolVersion,
             Trail = row.Trail,
         };
+
+    private static DismissalBatch ToDismissalBatch(DismissalBatchRow row) => new(
+        row.Id,
+        row.At,
+        JsonSerializer.Deserialize<Guid[]>(row.TransactionIds) ?? [],
+        JsonSerializer.Deserialize<string[]>(row.Keywords) ?? []);
 
     private static ReviewItem ToReviewItem(ReviewItemRow row) => new(
         row.Id, row.CardId, row.TransactionId, row.Reason, new Money(row.AmountCents), row.BenefitId);
