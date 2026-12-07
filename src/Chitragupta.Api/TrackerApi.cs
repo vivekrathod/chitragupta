@@ -33,6 +33,7 @@ internal static class TrackerApi
             queries.GetSoonAsync(days, ct));
         api.MapGet("/this-period", (TrackerQueries queries, CancellationToken ct) => queries.GetThisPeriodAsync(ct));
         api.MapGet("/card-value", (TrackerQueries queries, CancellationToken ct) => queries.GetCardValueAsync(ct));
+        api.MapGet("/five24", (FiveTwentyFourQuery query, CancellationToken ct) => query.GetAsync(ct));
 
         // Manual usage
         api.MapPost("/periods/{id:guid}/use", async (Guid id, UsePeriodRequest request, UsageService usage, CancellationToken ct) =>

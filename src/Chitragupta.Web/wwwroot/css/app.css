@@ -122,6 +122,15 @@ p { margin: 6px 4px; }
 .fold-body { padding: 0 0 10px; }
 .fold-body > p { margin: 0 0 4px; }
 .cards-view button { min-height: 40px; }
+/* Chase 5/24 per person on the Cards page. */
+.five24-title { display: flex; align-items: center; gap: 6px; }
+.five24-title .help { cursor: help; font-weight: 400; }
+.five24-cards { list-style: none; margin: 0 0 6px; padding: 0; }
+.five24-cards li { display: flex; flex-direction: column; padding: 6px 0; border-top: 1px dashed var(--line); }
+.five24-cards li:first-child { border-top: 0; }
+.five24-cards .name { overflow-wrap: anywhere; }
+.five24-cards .chip { margin-left: 4px; }
+.five24-help { margin: 6px 4px 0; font-size: .8rem; }
 
 .benefit-category-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 4px 10px; }
 .benefit-category-tabs button { min-height: 42px; padding: 6px 10px; color: var(--muted); font-size: .88rem; font-weight: 600; }

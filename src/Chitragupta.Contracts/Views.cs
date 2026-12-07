@@ -252,3 +252,44 @@ public sealed record EmailAlertsDto(bool CanSetUp, bool IsSetUp, string? Account
 
 /// <summary>Where to send the browser to approve sending mail.</summary>
 public sealed record EmailSignInDto(string Url);
+
+/// <summary>
+/// Where each person stands on Chase's 5/24 rule, counted from the cards in the tracker.
+/// <c>Caveats</c> are the limits of the count, shown with it.
+/// </summary>
+public sealed record FiveTwentyFourReportDto(DateOnly AsOf, IReadOnlyList<string> Caveats, IReadOnlyList<FiveTwentyFourDto> People);
+
+/// <summary>
+/// One person's 5/24 count. <c>NextEligibleOn</c> is the first day the count falls to 4 or fewer if no new
+/// personal card is opened; null while already under. <c>SlotsLeft</c> is how many new cards (a Chase card
+/// included) the person can open before reaching 5/24. <c>Notes</c> say when a card was classified by its name.
+/// </summary>
+public sealed record FiveTwentyFourDto(
+    Guid PersonId,
+    string PersonName,
+    int Count,
+    bool Under,
+    int SlotsLeft,
+    DateOnly? NextEligibleOn,
+    DateOnly? NextDropOffOn,
+    IReadOnlyList<FiveTwentyFourCardDto> Counting,
+    IReadOnlyList<FiveTwentyFourCardDto> ExcludedBusiness,
+    IReadOnlyList<string> Notes);
+
+/// <summary>
+/// A card opened within the last 24 months. <c>DropsOffOn</c> is the conservative first day it no longer counts:
+/// the 1st of the month after its opening month, two years on. <c>ApproxOpenDate</c> flags a January 1 open date,
+/// which is usually a placeholder. <c>ClassifiedBy</c> is "catalog", or "name" when the product is not in the catalog.
+/// </summary>
+public sealed record FiveTwentyFourCardDto(
+    Guid CardId,
+    string ProductId,
+    string ProductName,
+    string Issuer,
+    string? LastFour,
+    DateOnly OpenedOn,
+    DateOnly? ClosedOn,
+    DateOnly DropsOffOn,
+    bool IsBusiness,
+    bool ApproxOpenDate,
+    string ClassifiedBy);

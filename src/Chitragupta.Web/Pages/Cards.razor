@@ -6,6 +6,7 @@
 <h1>This period</h1>
 
 <Loader Ready="@(_groups is not null)" Error="@_error">
+    <FiveTwentyFourPanel />
     @if (_groups!.Count > 0)
     {
         <div class="segmented cards-view" role="group" aria-label="Group benefits">

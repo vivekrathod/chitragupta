@@ -99,6 +99,7 @@ public static class TrackerServices
         services.AddSingleton<StatementImportService>();
         services.AddSingleton<BalanceService>();
         services.AddSingleton<TrackerQueries>();
+        services.AddSingleton<FiveTwentyFourQuery>();
         services.AddSingleton<ReminderService>();
         services.AddSingleton<DatabaseBackup>();
         return services;

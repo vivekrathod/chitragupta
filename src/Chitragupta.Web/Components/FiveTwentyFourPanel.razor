@@ -1,0 +1,107 @@
+@inject TrackerClient Api
+
+@* Where each person stands on Chase's 5/24 rule. Read-only, from the stored cards' open dates. *@
+@if (_report is { People.Count: > 0 } report)
+{
+    <h2 class="five24-title">Chase 5/24 <span class="help" title="@string.Join(" ", report.Caveats)" aria-label="About this count">ⓘ</span></h2>
+    <div class="card folds five24">
+        @foreach (var person in report.People)
+        {
+            var open = _open.Contains(person.PersonId);
+            <section class="fold" @key="person.PersonId">
+                <button class="fold-head" aria-expanded="@(open ? "true" : "false")" @onclick="() => Toggle(person.PersonId)">
+                    <span class="fold-name">
+                        <span class="name">@person.PersonName · @person.Count/24</span>
+                        <span class="muted">@Summary(person)</span>
+                    </span>
+                    <span class="fold-side">
+                        <span class="chip @(person.Under ? "done" : "now")">@(person.Under ? "under" : "over")</span>
+                    </span>
+                    <span class="fold-mark" aria-hidden="true">›</span>
+                </button>
+                @if (open)
+                {
+                    <div class="fold-body">
+                        @if (person.Counting.Count == 0)
+                        {
+                            <p class="muted">No personal cards opened in the last 24 months.</p>
+                        }
+                        else
+                        {
+                            <ul class="five24-cards">
+                                @foreach (var card in person.Counting)
+                                {
+                                    <li @key="card.CardId">
+                                        <span class="name">@card.ProductName @(card.LastFour is null ? "" : $"···{card.LastFour}")</span>
+                                        <span class="muted">
+                                            Opened @Format.LongDay(card.OpenedOn) · counts until @Format.LongDay(card.DropsOffOn.AddDays(-1))
+                                            @if (card.ApproxOpenDate)
+                                            {
+                                                <span class="chip" title="Jan 1 is often a placeholder. Check the real open date on the card's first statement.">approx. date</span>
+                                            }
+                                            @if (card.ClosedOn is not null)
+                                            {
+                                                <span class="chip">closed</span>
+                                            }
+                                            @if (card.IsBusiness)
+                                            {
+                                                <span class="chip" title="@card.Issuer business cards report to personal credit, so they count.">business, counts</span>
+                                            }
+                                        </span>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        @if (person.ExcludedBusiness.Count > 0)
+                        {
+                            <p class="muted">Not counted (business): @string.Join(", ", person.ExcludedBusiness.Select(card => $"{card.ProductName}{(card.LastFour is null ? "" : $" ···{card.LastFour}")}"))</p>
+                        }
+                        @foreach (var note in person.Notes)
+                        {
+                            <p class="muted">@note</p>
+                        }
+                    </div>
+                }
+            </section>
+        }
+    </div>
+    <p class="muted five24-help">Crowdsourced rule, not published by Chase. Authorized-user cards not included.</p>
+}
+
+@code {
+    private FiveTwentyFourReportDto? _report;
+    private readonly HashSet<Guid> _open = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _report = await Api.GetAsync<FiveTwentyFourReportDto>("api/five24");
+        }
+        catch (Exception failure) when (failure is ApiException or HttpRequestException)
+        {
+            // The panel is an extra; the benefits below still show without it.
+            _report = null;
+        }
+    }
+
+    private void Toggle(Guid personId)
+    {
+        if (!_open.Remove(personId))
+        {
+            _open.Add(personId);
+        }
+    }
+
+    private static string Summary(FiveTwentyFourDto person)
+    {
+        if (!person.Under && person.NextEligibleOn is { } eligible)
+        {
+            return $"Chase-safe from {Format.LongDay(eligible)}";
+        }
+
+        var slots = person.SlotsLeft == 1 ? "1 more card" : $"{person.SlotsLeft} more cards";
+        var next = person.NextDropOffOn is { } drop ? $" · next drop-off {Format.LongDay(drop)}" : "";
+        return $"Under 5/24 now · {slots} before 5/24{next}";
+    }
+}

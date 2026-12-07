@@ -87,6 +87,25 @@ public sealed class TrackerApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Five24_endpoint_counts_personal_cards_and_leaves_chase_business_out()
+    {
+        var person = await PostAsync<PersonDto>("/api/people", new AddPersonRequest("Alex"));
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        await PostAsync<Guid>("/api/cards", new AddCardRequest(person.Id, "amex-gold", today.AddMonths(-3), null, null, "1234", null));
+        await PostAsync<Guid>("/api/cards", new AddCardRequest(person.Id, "chase-ink-business-preferred", today.AddMonths(-2), null, null, "5678", null));
+        await PostAsync<Guid>("/api/cards", new AddCardRequest(person.Id, "chase-sapphire-preferred", today.AddYears(-3), null, null, "9012", null));
+
+        var report = await GetAsync<FiveTwentyFourReportDto>("/api/five24");
+
+        var alex = Assert.Single(report.People);
+        Assert.Equal((1, true, 4), (alex.Count, alex.Under, alex.SlotsLeft));
+        Assert.Equal("amex-gold", Assert.Single(alex.Counting).ProductId);
+        Assert.Equal("chase-ink-business-preferred", Assert.Single(alex.ExcludedBusiness).ProductId);
+        Assert.Null(alex.NextEligibleOn);
+        Assert.NotEmpty(report.Caveats);
+    }
+
+    [Fact]
     public async Task Soon_endpoint_keeps_used_benefits_under_their_card()
     {
         var person = await PostAsync<PersonDto>("/api/people", new AddPersonRequest("Alex"));
