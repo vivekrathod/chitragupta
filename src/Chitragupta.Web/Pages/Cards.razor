@@ -12,6 +12,26 @@
             <button type="button" class="@(Choices.GroupBenefitsByCategory ? "on" : "")" aria-pressed="@(Choices.GroupBenefitsByCategory ? "true" : "false")" @onclick="() => Choices.GroupBenefitsByCategory = true">By category</button>
             <button type="button" class="@(Choices.GroupBenefitsByCategory ? "" : "on")" aria-pressed="@(!Choices.GroupBenefitsByCategory ? "true" : "false")" @onclick="() => Choices.GroupBenefitsByCategory = false">By card</button>
         </div>
+        <div class="cards-search">
+            <input type="search" placeholder="Search benefits, cards or people" aria-label="Search benefits, cards or people"
+                   value="@Choices.BenefitSearch" @oninput="OnSearch" />
+            @if (Searching)
+            {
+                var found = Found;
+                var count = found.Sum(group => group.Periods.Count);
+                <p class="muted cards-search-count" role="status">
+                    @if (count == 0)
+                    {
+                        <text>No benefits match “@Choices.BenefitSearch.Trim()”.</text>
+                    }
+                    else
+                    {
+                        <text>@count @(count == 1 ? "benefit" : "benefits") on @found.Count @(found.Count == 1 ? "card" : "cards") match.</text>
+                    }
+                    <button type="button" class="quiet" @onclick="ClearSearch">Clear</button>
+                </p>
+            }
+        </div>
     }
 
     @if (_groups!.Count == 0)
@@ -20,16 +40,21 @@
     }
     else if (Choices.GroupBenefitsByCategory)
     {
-        <BenefitsByCategory Groups="_groups" OnChanged="LoadAsync" />
+        <BenefitsByCategory Groups="_groups" Search="@Choices.BenefitSearch" OnChanged="LoadAsync" />
     }
     else
     {
-        var shown = Shown;
+        var shown = Searching ? Found : Shown;
+        // A search that leaves only a few cards opens them, so the matching benefits show at once.
+        var autoOpen = Searching && shown.Count <= 3;
         @if (shown.Count == 0)
         {
-            <p class="empty">None of your cards has a recurring benefit to track.</p>
+            @if (!Searching)
+            {
+                <p class="empty">None of your cards has a recurring benefit to track.</p>
+            }
         }
-        else
+        else if (!Searching)
         {
             <p class="muted">Tap a card to see its benefits.</p>
         }
@@ -40,11 +65,11 @@
             <div class="card folds">
                 @foreach (var group in person)
                 {
-                    var open = Choices.OpenCards.Contains(group.Card.Id);
+                    var open = Searching ? autoOpen != _searchToggled.Contains(group.Card.Id) : Choices.OpenCards.Contains(group.Card.Id);
                     var left = group.Periods.Where(period => period.Status != "Used").ToArray();
                     var dollars = left.Where(period => period.HasDollarValue).Sum(period => period.Remaining);
                     <section class="fold" @key="group.Card.Id">
-                        <button class="fold-head" aria-expanded="@(open ? "true" : "false")" @onclick="() => Choices.Toggle(group.Card.Id)">
+                        <button class="fold-head" aria-expanded="@(open ? "true" : "false")" @onclick="() => ToggleCard(group.Card.Id)">
                             <span class="fold-name">
                                 <span class="name">@group.Card.ProductName @(group.Card.LastFour is null ? "" : $"···{group.Card.LastFour}")</span>
                                 <span class="muted">
@@ -100,7 +125,10 @@
                 }
             </div>
         }
-        <WithoutBenefitsToggle Count="@_groups.Count(group => !group.Card.HasBenefits)" OnChanged="StateHasChanged" />
+        @if (!Searching)
+        {
+            <WithoutBenefitsToggle Count="@_groups.Count(group => !group.Card.HasBenefits)" OnChanged="StateHasChanged" />
+        }
     }
 </Loader>
 
@@ -108,8 +136,39 @@
     private IReadOnlyList<CardPeriodsDto>? _groups;
     private string? _error;
 
+    // Cards folded or opened by hand while a search is showing; cleared when the search changes.
+    private readonly HashSet<Guid> _searchToggled = [];
+
     private IReadOnlyList<CardPeriodsDto> Shown =>
         [.. _groups!.Where(group => group.Card.HasBenefits || Choices.ShowCardsWithoutBenefits)];
+
+    private bool Searching => BenefitSearch.IsActive(Choices.BenefitSearch);
+
+    private IReadOnlyList<CardPeriodsDto> Found => BenefitSearch.Filter(_groups!, Choices.BenefitSearch);
+
+    private void OnSearch(ChangeEventArgs change)
+    {
+        Choices.BenefitSearch = change.Value?.ToString() ?? "";
+        _searchToggled.Clear();
+    }
+
+    private void ClearSearch()
+    {
+        Choices.BenefitSearch = "";
+        _searchToggled.Clear();
+    }
+
+    private void ToggleCard(Guid cardId)
+    {
+        if (!Searching)
+        {
+            Choices.Toggle(cardId);
+        }
+        else if (!_searchToggled.Remove(cardId))
+        {
+            _searchToggled.Add(cardId);
+        }
+    }
 
     protected override Task OnInitializedAsync() => LoadAsync();
 

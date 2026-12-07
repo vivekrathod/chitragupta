@@ -128,6 +128,10 @@ p { margin: 6px 4px; }
 .benefit-category-tabs button[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); border-color: var(--accent); color: var(--accent); }
 .benefit-category-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 4px 8px; }
 .benefit-category-bar p { margin: 0; }
+.cards-search { margin: 0 4px 12px; }
+.cards-search input { width: 100%; min-height: 42px; padding: 8px 12px; }
+.cards-search-count { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 6px 0 0; }
+.benefit-search-category { margin: 16px 4px 8px; }
 .benefit-options { padding: 0 14px; }
 .benefit-options h2 { margin: 0; color: var(--text); font-size: 1rem; font-weight: 600; }
 .benefit-options-head .name { font-size: 1.05rem; }

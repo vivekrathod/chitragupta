@@ -1,10 +1,11 @@
 @inject ViewChoices Choices
 
-@if (Selected is not { } selected)
+@* A search looks across every category at once, so the tabs, which would only hide matches, go away. *@
+@if (!Searching && Selected is null)
 {
     <p class="empty">No benefits in the current period.</p>
 }
-else
+else if (!Searching && Selected is { } selected)
 {
     <div class="benefit-category-tabs" role="group" aria-label="Benefit category">
         @foreach (var category in _categories)
@@ -14,22 +15,36 @@ else
         }
     </div>
 
-    var offers = selected.Benefits.OrderBy(offer => offer.Key, StringComparer.OrdinalIgnoreCase).ToArray();
-    var allOpen = offers.Length > 0 && offers.All(offer => Choices.OpenBenefitOffers.Contains(OfferKey(selected.Name, offer.Key)));
+    var selectedOffers = selected.Benefits.OrderBy(offer => offer.Key, StringComparer.OrdinalIgnoreCase).ToArray();
+    var allOpen = selectedOffers.Length > 0 && selectedOffers.All(offer => Choices.OpenBenefitOffers.Contains(OfferKey(selected.Name, offer.Key)));
     <div class="benefit-category-bar">
         <p class="muted">Tap a benefit to see matching cards.</p>
-        @if (offers.Length > 1)
+        @if (selectedOffers.Length > 1)
         {
-            <button type="button" class="quiet" @onclick="() => ToggleAll(selected.Name, offers.Select(offer => offer.Key), allOpen)">
+            <button type="button" class="quiet" @onclick="() => ToggleAll(selected.Name, selectedOffers.Select(offer => offer.Key), allOpen)">
                 @(allOpen ? "Fold all" : "Expand all")
             </button>
         }
     </div>
+}
 
-    @foreach (var (offer, index) in offers.Select((offer, index) => (offer, index)))
+@{
+    CategoryGroup[] sections = Searching ? _categories : Selected is { } only ? [only] : [];
+    // A search that leaves only a few benefits opens them, so the matching cards show at once.
+    var autoOpen = Searching && sections.Sum(category => category.Benefits.Count) <= 3;
+    var index = 0;
+}
+@foreach (var category in sections)
+{
+    var offers = category.Benefits.OrderBy(offer => offer.Key, StringComparer.OrdinalIgnoreCase).ToArray();
+    @if (Searching)
     {
-        var offerKey = OfferKey(selected.Name, offer.Key);
-        var open = Choices.OpenBenefitOffers.Contains(offerKey);
+        <h2 class="benefit-search-category">@category.Name</h2>
+    }
+    @foreach (var offer in offers)
+    {
+        var offerKey = OfferKey(category.Name, offer.Key);
+        var open = Searching ? autoOpen != _searchToggled.Contains(offerKey) : Choices.OpenBenefitOffers.Contains(offerKey);
         var rows = offer.ToArray();
         var left = rows.Where(row => row.Period.Status != "Used").ToArray();
         // One basis for the whole section when every card's period runs on the same clock; otherwise
@@ -39,11 +54,11 @@ else
         var dollars = left.Where(row => row.Period.HasDollarValue).Sum(row => row.Period.Remaining);
         var cardCount = rows.Select(row => row.Card.Id).Distinct().Count();
         var cardLabel = cardCount == 1 ? "1 card" : $"{cardCount} cards";
-        var bodyId = $"benefit-offer-body-{index}";
-        <section class="card benefit-options" @key="offer.Key">
+        var bodyId = $"benefit-offer-body-{index++}";
+        <section class="card benefit-options" @key="offerKey">
             <h2>
                 <button type="button" class="fold-head benefit-options-head" aria-expanded="@(open ? "true" : "false")" aria-controls="@bodyId"
-                        @onclick="() => Choices.ToggleBenefitOffer(offerKey)">
+                        @onclick="() => ToggleOffer(offerKey)">
                     <span class="fold-name">
                         <span class="name"><BenefitTitle Name="@offer.Key" Basis="@sharedBasis" /></span>
                         <span class="muted">
@@ -148,12 +163,26 @@ else
     [Parameter, EditorRequired] public IReadOnlyList<CardPeriodsDto> Groups { get; set; } = [];
     [Parameter] public EventCallback OnChanged { get; set; }
 
+    /// <summary>What was typed in the search box; when set, matches from every category are shown.</summary>
+    [Parameter] public string? Search { get; set; }
+
     private CategoryGroup[] _categories = [];
     private CategoryGroup? Selected => _categories.FirstOrDefault(category => category.Name == Choices.BenefitCategory);
+    private bool Searching => BenefitSearch.IsActive(Search);
+
+    // Benefits folded or opened by hand while a search is showing; cleared when the search changes.
+    private readonly HashSet<string> _searchToggled = new(StringComparer.OrdinalIgnoreCase);
+    private string? _lastSearch;
 
     protected override void OnParametersSet()
     {
-        _categories = Groups
+        if (!string.Equals(_lastSearch, Search, StringComparison.Ordinal))
+        {
+            _searchToggled.Clear();
+            _lastSearch = Search;
+        }
+
+        _categories = BenefitSearch.Filter(Groups, Search)
             .SelectMany(group => group.Periods.Select(period => (group.Card, Period: period)))
             .GroupBy(row => BenefitCategory.For(row.Period.BenefitId))
             .OrderBy(group => BenefitCategory.SortOrder(group.Key))
@@ -165,9 +194,21 @@ else
                 .ToLookup(row => BenefitCategory.OfferName(row.Period.BenefitId, row.Period.BenefitName), StringComparer.OrdinalIgnoreCase)))
             .ToArray();
 
-        if (Selected is null)
+        if (Selected is null && !Searching)
         {
             Choices.BenefitCategory = _categories.FirstOrDefault()?.Name ?? "";
+        }
+    }
+
+    private void ToggleOffer(string key)
+    {
+        if (!Searching)
+        {
+            Choices.ToggleBenefitOffer(key);
+        }
+        else if (!_searchToggled.Remove(key))
+        {
+            _searchToggled.Add(key);
         }
     }
 

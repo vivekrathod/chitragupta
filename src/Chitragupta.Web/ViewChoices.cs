@@ -16,6 +16,9 @@ internal sealed class ViewChoices
 
     public string BenefitCategory { get; set; } = "";
 
+    /// <summary>What was typed in the search box on This period, kept when moving between screens.</summary>
+    public string BenefitSearch { get; set; } = "";
+
     /// <summary>Whether cards with nothing recurring to track are listed too.</summary>
     public bool ShowCardsWithoutBenefits { get; set; }
 
