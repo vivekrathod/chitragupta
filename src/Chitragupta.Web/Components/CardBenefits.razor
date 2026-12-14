@@ -1,0 +1,88 @@
+@* One card on the Benefits screen: what is left on it, and when opened its fee and every benefit in view. *@
+<section class="card soon-card" aria-label="@CardName · @Card.PersonName">
+    <h3>
+        <button type="button" class="fold-head" aria-expanded="@(Open ? "true" : "false")" aria-controls="@BodyId" @onclick="OnToggle">
+            <span class="fold-name">
+                <span class="name">@CardName</span>
+                <span class="muted">
+                    @if (ShowPerson)
+                    {
+                        <text>@Card.PersonName · </text>
+                    }
+                    @if (InView.Periods.Count == 0)
+                    {
+                        <text>No recurring benefits</text>
+                    }
+                    else if (_left.Length == 0)
+                    {
+                        <text>All @InView.Periods.Count used</text>
+                    }
+                    else
+                    {
+                        <text>@_left.Length to use · @(InView.Periods.Count - _left.Length) used · next ends @Format.Day(_left.Min(period => period.End))</text>
+                    }
+                </span>
+            </span>
+            <span class="fold-side">
+                @if (BenefitView.DollarsLeft(_left) is > 0 and var dollars)
+                {
+                    <span class="soon-card-total">@Format.Money(dollars) left</span>
+                }
+                else if (InView.Periods.Count > 0 && _left.Length == 0)
+                {
+                    <span class="chip done">All used</span>
+                }
+                @if (!Open && _left.Length > 0 && _left.Min(period => period.DaysLeft) is <= 7 and var days)
+                {
+                    <span class="chip @(days <= 2 ? "now" : "soon")">@Format.DaysLeft(days)</span>
+                }
+            </span>
+            <span class="fold-mark" aria-hidden="true">›</span>
+        </button>
+    </h3>
+    @if (Open)
+    {
+        <div class="soon-card-body" id="@BodyId">
+            <p class="muted">Fee @Format.Money(Card.AnnualFee) on @Format.LongDay(Card.NextFeeDate)</p>
+            @if (InView.Periods.Count == 0)
+            {
+                <p class="muted">No recurring benefits to track on this card.</p>
+            }
+            @foreach (var period in Periods)
+            {
+                <BenefitDisclosure @key="period.Id" Period="period" OnChanged="OnChanged" />
+            }
+            @if (Card.LinkedAccounts.Count == 0)
+            {
+                <p class="muted soon-card-note">Not linked to the feed, so nothing is detected for this card. Mark benefits by hand, or import a statement under Manage.</p>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private PeriodDto[] _left = [];
+
+    /// <summary>The card with every benefit in view, whatever its status, so the counts stay whole under a status filter.</summary>
+    [Parameter, EditorRequired] public CardPeriodsDto InView { get; set; } = null!;
+
+    /// <summary>The benefits to list when open.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<PeriodDto> Periods { get; set; } = [];
+
+    [Parameter] public bool Open { get; set; }
+
+    /// <summary>Off where a heading above already names the person.</summary>
+    [Parameter] public bool ShowPerson { get; set; } = true;
+
+    [Parameter] public EventCallback OnToggle { get; set; }
+
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private CardDto Card => InView.Card;
+
+    private string CardName => Card.LastFour is null ? Card.ProductName : $"{Card.ProductName} ···{Card.LastFour}";
+
+    private string BodyId => $"card-benefits-{Card.Id}";
+
+    protected override void OnParametersSet() => _left = [.. InView.Periods.Where(period => !BenefitView.IsUsed(period))];
+}

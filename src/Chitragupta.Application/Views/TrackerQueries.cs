@@ -66,7 +66,7 @@ public sealed class TrackerQueries(
             .ToArray();
     }
 
-    /// <summary>Current benefits ending in the window, including used ones, grouped by card for the Soon screen.</summary>
+    /// <summary>Current benefits ending in the window, including used ones, grouped by card, soonest first.</summary>
     public async Task<IReadOnlyList<CardPeriodsDto>> GetSoonAsync(int? days, CancellationToken cancellationToken)
     {
         var today = clock.Today;

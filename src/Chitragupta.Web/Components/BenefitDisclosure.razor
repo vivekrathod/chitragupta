@@ -5,20 +5,16 @@
             @if (ChildContent is null)
             {
                 <strong><BenefitTitle Name="@Period.BenefitName" Basis="@Period.Basis" /></strong>
-                @if (Period.BenefitId == "chase-sapphire-reserve:doordash-grocery" && Period.Amount == 20m)
-                {
-                    <span class="muted">Two $10 promos, on separate orders</span>
-                }
-                <span class="muted">@(Period.Status == "Used" ? "Used" : Period.Status == "PartlyUsed" ? "Partly used" : "Not used") · Ends @Format.Day(Period.End)</span>
             }
             else
             {
                 @ChildContent
-                @if (Period.BenefitId == "chase-sapphire-reserve:doordash-grocery" && Period.Amount == 20m)
-                {
-                    <span class="muted">Two $10 promos, on separate orders</span>
-                }
             }
+            @if (Period.BenefitId == "chase-sapphire-reserve:doordash-grocery" && Period.Amount == 20m)
+            {
+                <span class="muted">Two $10 promos, on separate orders</span>
+            }
+            <span class="muted">@(Period.Status == "Used" ? "Used" : Period.Status == "PartlyUsed" ? "Partly used" : "Not used") · Ends @Format.Day(Period.End)</span>
         </span>
         <span class="soon-benefit-side">
             @if (Period.Status == "Used")

@@ -16,8 +16,8 @@ are marked used with one tap.
 
 ## What it shows
 
-- **Soon**: unused or partly used benefits ending in the next days, for everyone, soonest first.
-- **Cards**: per card, each benefit's current period with used and remaining.
+- **Benefits**: the home screen. Benefits and miles ending in the next 7, 14, 30 or 60 days, soonest first, or
+  everything current; by card or by category, to use or used. Each card's fee and Chase 5/24 are here too.
 - **Value**: benefits used this cardmember year against the annual fee.
 - **Points**: miles and points per person and program, how old each reading is, and when they lapse.
 - **Review**: new feed accounts waiting to be confirmed as cards, and credits the matcher could not settle.
@@ -158,7 +158,7 @@ UDAAN_URL=http://host.docker.internal:8791
 
 **What you see.** Every attempt is kept for 90 days. The Points screen shows each account's
 recent attempts, what went wrong in plain words, and what to do about it. A balance the
-automation has not renewed for two days is marked stale, on Points and on Soon, and keeps
+automation has not renewed for two days is marked stale, on Points and on Benefits, and keeps
 the last number that was read: a failed check never erases a balance. The count beside
 "Points" is everything there that wants a look.
 
@@ -186,7 +186,7 @@ Programs udaan knows that the tracker can read: American AAdvantage, Alaska Atmo
 and United MileagePlus. United's personal miles and shared pool are separate balances;
 set `Udaan:PoolAccount` to the single member account that represents the pool so it
 appears once rather than once per member. Missing pool data does not mean zero.
-Miles that lapse show on the Soon screen once they are inside its
+Miles that lapse show on the Benefits screen once they are inside its
 window, and reminders go out 90 and 30 days before.
 
 ### Settings

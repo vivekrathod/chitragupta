@@ -167,7 +167,9 @@ else if (!Searching && Selected is { } selected)
     [Parameter] public string? Search { get; set; }
 
     private CategoryGroup[] _categories = [];
-    private CategoryGroup? Selected => _categories.FirstOrDefault(category => category.Name == Choices.BenefitCategory);
+    // The chosen category, or the first when a filter leaves nothing in it. The choice is kept for later.
+    private CategoryGroup? Selected => _categories.FirstOrDefault(category => category.Name == Choices.BenefitCategory)
+        ?? _categories.FirstOrDefault();
     private bool Searching => BenefitSearch.IsActive(Search);
 
     // Benefits folded or opened by hand while a search is showing; cleared when the search changes.
@@ -193,11 +195,6 @@ else if (!Searching && Selected is { } selected)
                 .ThenBy(row => row.Period.BenefitName, StringComparer.OrdinalIgnoreCase)
                 .ToLookup(row => BenefitCategory.OfferName(row.Period.BenefitId, row.Period.BenefitName), StringComparer.OrdinalIgnoreCase)))
             .ToArray();
-
-        if (Selected is null && !Searching)
-        {
-            Choices.BenefitCategory = _categories.FirstOrDefault()?.Name ?? "";
-        }
     }
 
     private void ToggleOffer(string key)

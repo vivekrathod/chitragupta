@@ -15,5 +15,6 @@
     <Project Path="tests/Chitragupta.Application.Tests/Chitragupta.Application.Tests.csproj" />
     <Project Path="tests/Chitragupta.Domain.Tests/Chitragupta.Domain.Tests.csproj" />
     <Project Path="tests/Chitragupta.Infrastructure.Tests/Chitragupta.Infrastructure.Tests.csproj" />
+    <Project Path="tests/Chitragupta.Web.Tests/Chitragupta.Web.Tests.csproj" />
   </Folder>
 </Solution>

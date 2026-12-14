@@ -123,14 +123,14 @@ p { margin: 6px 4px; }
 .fold-body > p { margin: 0 0 4px; }
 .cards-view button { min-height: 40px; }
 /* Chase 5/24 per person on the Cards page. */
-.five24-title { display: flex; align-items: center; gap: 6px; }
-.five24-title .help { cursor: help; font-weight: 400; }
+.five24 { padding: 0 14px; margin-top: 22px; }
+.five24 .fold { border-top: 1px solid var(--line); }
 .five24-cards { list-style: none; margin: 0 0 6px; padding: 0; }
 .five24-cards li { display: flex; flex-direction: column; padding: 6px 0; border-top: 1px dashed var(--line); }
 .five24-cards li:first-child { border-top: 0; }
 .five24-cards .name { overflow-wrap: anywhere; }
 .five24-cards .chip { margin-left: 4px; }
-.five24-help { margin: 6px 4px 0; font-size: .8rem; }
+.five24-help { margin: 6px 0 10px; font-size: .8rem; }
 
 .benefit-category-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 4px 10px; }
 .benefit-category-tabs button { min-height: 42px; padding: 6px 10px; color: var(--muted); font-size: .88rem; font-weight: 600; }
@@ -139,7 +139,7 @@ p { margin: 6px 4px; }
 .benefit-category-bar p { margin: 0; }
 .cards-search { margin: 0 4px 12px; }
 .cards-search input { width: 100%; min-height: 42px; padding: 8px 12px; }
-.cards-search-count { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 6px 0 0; }
+.cards-search-count { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 6px 4px 0; }
 .benefit-search-category { margin: 16px 4px 8px; }
 .benefit-options { padding: 0 14px; }
 .benefit-options h2 { margin: 0; color: var(--text); font-size: 1rem; font-weight: 600; }
@@ -151,20 +151,19 @@ p { margin: 6px 4px; }
 .benefit-option-card-name { display: grid; gap: 2px; padding-top: 10px; overflow-wrap: anywhere; }
 .benefit-option-card > .soon-benefit:first-of-type { border-top: 0; }
 .benefit-option-card .soon-benefit-main { overflow-wrap: anywhere; }
-.benefit-option-card .soon-symbol { display: none; }
 .benefit-option-card .soon-benefit-detail { padding-left: 0; }
 
-/* Soon: card-first list, with explicit used states and expandable instructions. */
+/* Benefits: card-first list, with explicit used states and expandable instructions. */
 .soon-tools { display: grid; gap: 12px; margin: 14px 4px; }
 .soon-tools .segmented { justify-self: start; margin: 0; }
 .soon-search { width: 100%; min-height: 42px; padding: 8px 12px; }
 .soon-summary { margin: 12px 4px 8px; color: var(--muted); }
 .soon-summary strong { color: var(--text); }
-.soon-status-filters { margin: 0 4px 14px; }
 .soon-card { padding: 0 14px; overflow: hidden; }
-.soon-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0 10px; }
-.soon-card-head h2 { margin: 0; color: var(--text); font-size: 1rem; overflow-wrap: anywhere; }
-.soon-card-head .muted { margin-top: 2px; }
+.soon-card > h3 { margin: 0; }
+.soon-card > h3 .muted { font-weight: 400; }
+.soon-card-body > p { margin: 0 0 8px; }
+.soon-card-body > .soon-card-note { margin: 8px 0 12px; }
 .soon-card-total { color: var(--accent); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .soon-benefit { border-top: 1px solid var(--line); }
 .soon-benefit-trigger { display: flex; gap: 10px; align-items: center; min-height: 64px; width: 100%; padding: 10px 0; border: 0; border-radius: 0; text-align: left; background: none; }
@@ -174,6 +173,8 @@ p { margin: 6px 4px; }
 .soon-symbol.partial { background: color-mix(in srgb, var(--warn) 15%, var(--surface)); color: var(--warn); }
 .soon-benefit-main { display: grid; flex: 1; min-width: 0; gap: 2px; }
 .soon-benefit-main strong { overflow-wrap: anywhere; }
+/* Smaller here, and allowed to break on the narrowest phones, so it never runs under the amount. */
+.soon-benefit-main .basis { display: inline-block; white-space: normal; font-size: .85rem; }
 .soon-benefit-side { display: grid; justify-items: end; gap: 3px; white-space: nowrap; font-size: .9rem; font-variant-numeric: tabular-nums; }
 .soon-benefit-trigger[aria-expanded=true] .fold-mark { transform: rotate(90deg); }
 .soon-benefit-detail { padding: 2px 0 14px 36px; }
@@ -181,7 +182,6 @@ p { margin: 6px 4px; }
 .soon-benefit-detail p { margin: 4px 0 10px; overflow-wrap: anywhere; }
 .soon-benefit-detail .period { margin-top: 12px; }
 @media (max-width: 450px) {
-    .soon-card-head { align-items: flex-start; }
     .soon-benefit-trigger { gap: 7px; }
     .soon-benefit-side { font-size: .8rem; }
     .soon-benefit-detail { padding-left: 0; }

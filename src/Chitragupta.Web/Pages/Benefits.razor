@@ -1,0 +1,188 @@
+@page "/"
+@inject TrackerClient Api
+@inject ViewChoices Choices
+
+<PageTitle>Benefits · Chitragupta</PageTitle>
+<h1>Benefits</h1>
+
+<Loader Ready="@(_groups is not null)" Error="@_error">
+    @{
+        var days = Choices.BenefitDays;
+        var inView = BenefitView.InView(_groups!, days, Choices.BenefitSearch);
+        var shown = BenefitView.WithStatus(inView, Choices.BenefitStatus);
+        var lapsing = BenefitView.Lapsing(_balances, days, Choices.BenefitSearch);
+        var all = inView.SelectMany(group => group.Periods).ToArray();
+        var used = all.Count(BenefitView.IsUsed);
+        var dollars = BenefitView.DollarsLeft(all);
+        var everything = days is null && !Searching && Choices.BenefitStatus == BenefitView.AnyStatus;
+    }
+    @if (_groups!.Count > 0 || _balances.Count > 0)
+    {
+        <div class="soon-tools">
+            <input type="search" class="soon-search" placeholder="Search benefits, cards or people" aria-label="Search benefits, cards or people"
+                   value="@Choices.BenefitSearch" @oninput="OnSearch" />
+            <div class="segmented benefit-window" role="group" aria-label="How far ahead to look">
+                @foreach (var choice in BenefitView.Windows)
+                {
+                    <button type="button" class="@(choice == days ? "on" : "")" aria-pressed="@(choice == days ? "true" : "false")"
+                            aria-label="@(choice is null ? "All dates" : $"{choice} days")" @onclick="() => Choices.BenefitDays = choice">@(choice switch { null => "All", 60 => "60 days", _ => $"{choice}" })</button>
+                }
+            </div>
+            <div class="segmented benefit-status" role="group" aria-label="Filter benefit status">
+                @foreach (var choice in BenefitView.Statuses)
+                {
+                    <button type="button" class="@(choice == Choices.BenefitStatus ? "on" : "")" aria-pressed="@(choice == Choices.BenefitStatus ? "true" : "false")"
+                            @onclick="() => Choices.BenefitStatus = choice">@choice</button>
+                }
+            </div>
+            <div class="segmented benefit-grouping" role="group" aria-label="Group benefits">
+                <button type="button" class="@(Choices.GroupBenefitsByCategory ? "" : "on")" aria-pressed="@(!Choices.GroupBenefitsByCategory ? "true" : "false")" @onclick="() => Choices.GroupBenefitsByCategory = false">By card</button>
+                <button type="button" class="@(Choices.GroupBenefitsByCategory ? "on" : "")" aria-pressed="@(Choices.GroupBenefitsByCategory ? "true" : "false")" @onclick="() => Choices.GroupBenefitsByCategory = true">By category</button>
+            </div>
+        </div>
+    }
+    @if (Searching)
+    {
+        var count = shown.Sum(group => group.Periods.Count);
+        <p class="muted cards-search-count" role="status">
+            @if (count == 0)
+            {
+                <text>No benefits match “@Choices.BenefitSearch.Trim()”.</text>
+            }
+            else
+            {
+                <text>@count @(count == 1 ? "benefit" : "benefits") on @shown.Count @(shown.Count == 1 ? "card" : "cards") match.</text>
+            }
+            <button type="button" class="quiet" @onclick="ClearSearch">Clear</button>
+        </p>
+    }
+    @if (all.Length > 0)
+    {
+        <p class="soon-summary"><strong>@(all.Length - used) to use</strong> · @used used@(dollars > 0 ? $" · {Format.Money(dollars)} left" : "")</p>
+    }
+
+    @if (_groups!.Count == 0)
+    {
+        <p class="empty">No cards yet. New accounts from the feed wait under Review, or add a card under Manage.</p>
+    }
+    else if (shown.Sum(group => group.Periods.Count) == 0 && !everything)
+    {
+        @if (Searching && days is not null && all.Length == 0 && lapsing.Count == 0)
+        {
+            <p class="empty">Nothing that matches ends in the next @days days. Try a longer window, or another search.</p>
+        }
+        else if ((Searching && lapsing.Count == 0) || all.Length > 0)
+        {
+            <p class="empty">Try another search or status.</p>
+        }
+        else if (lapsing.Count == 0)
+        {
+            <p class="empty">No benefits or points expire in the next @days days. Try a longer window.</p>
+        }
+    }
+    else if (Choices.GroupBenefitsByCategory)
+    {
+        <BenefitsByCategory Groups="shown" Search="@Choices.BenefitSearch" OnChanged="LoadAsync" />
+    }
+    else
+    {
+        var cards = everything ? shown.Where(group => group.Card.HasBenefits || Choices.ShowCardsWithoutBenefits).ToArray() : shown;
+        // A near window, or a search that leaves only a few cards, opens them so the benefits show at once.
+        var startOpen = BenefitView.StartsOpen(days) || (Searching && cards.Count <= 3);
+        var whole = inView.ToDictionary(group => group.Card.Id);
+        @if (cards.Count == 0)
+        {
+            <p class="empty">None of your cards has a recurring benefit to track.</p>
+        }
+        else if (!startOpen)
+        {
+            <p class="muted">Tap a card to see its benefits.</p>
+        }
+        @* Everything is grouped by person. A window lists what ends next, whoever's card it is on. *@
+        @foreach (var section in cards.GroupBy(group => days is null ? group.Card.PersonName : ""))
+        {
+            @if (section.Key.Length > 0)
+            {
+                <h2 @key="section.Key">@section.Key</h2>
+            }
+            @foreach (var group in section)
+            {
+                <CardBenefits @key="group.Card.Id" InView="whole[group.Card.Id]" Periods="group.Periods" ShowPerson="@(days is not null)"
+                              Open="@(startOpen != Toggled.Contains(group.Card.Id))" OnToggle="() => Toggle(group.Card.Id)" OnChanged="LoadAsync" />
+            }
+        }
+    }
+
+    @if (lapsing.Count > 0)
+    {
+        <h2>Miles and points expiring</h2>
+        <div class="card">
+            @foreach (var balance in lapsing)
+            {
+                <BalanceRow @key="(balance.PersonId, balance.Program)" Balance="balance" ShowPerson="true" />
+            }
+        </div>
+    }
+
+    <FiveTwentyFourPanel />
+    @if (everything && !Choices.GroupBenefitsByCategory)
+    {
+        <WithoutBenefitsToggle Count="@_groups.Count(group => !group.Card.HasBenefits)" OnChanged="StateHasChanged" />
+    }
+</Loader>
+
+@code {
+    private IReadOnlyList<CardPeriodsDto>? _groups;
+    private IReadOnlyList<BalanceDto> _balances = [];
+    private string? _error;
+
+    // Cards folded or opened by hand while a search is showing; cleared when the search changes.
+    private readonly HashSet<Guid> _searchToggled = [];
+
+    private bool Searching => BenefitSearch.IsActive(Choices.BenefitSearch);
+
+    /// <summary>The cards not in the state they start in. Each way of starting keeps its own.</summary>
+    private HashSet<Guid> Toggled =>
+        Searching ? _searchToggled
+        : BenefitView.StartsOpen(Choices.BenefitDays) ? Choices.FoldedCards
+        : Choices.OpenCards;
+
+    private void Toggle(Guid cardId)
+    {
+        if (!Toggled.Remove(cardId))
+        {
+            Toggled.Add(cardId);
+        }
+    }
+
+    private void OnSearch(ChangeEventArgs change)
+    {
+        Choices.BenefitSearch = change.Value?.ToString() ?? "";
+        _searchToggled.Clear();
+    }
+
+    private void ClearSearch()
+    {
+        Choices.BenefitSearch = "";
+        _searchToggled.Clear();
+    }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var balances = Api.GetAsync<BalancesDto>("api/balances");
+            var groups = Api.GetAsync<IReadOnlyList<CardPeriodsDto>>("api/this-period");
+            await Task.WhenAll(balances, groups);
+            _balances = (await balances).Balances;
+            _groups = await groups;
+            _error = null;
+        }
+        catch (Exception failure) when (failure is ApiException or HttpRequestException)
+        {
+            _error = Format.Failure(failure);
+        }
+    }
+}
