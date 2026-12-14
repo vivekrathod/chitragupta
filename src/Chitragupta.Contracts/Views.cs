@@ -56,7 +56,8 @@ public sealed record PeriodDto(
     int DaysLeft,
     bool HasDollarValue,
     bool HasManualUsage,
-    string? Basis = null);
+    string? Basis = null,
+    bool SingleRedemption = false);
 
 public sealed record CardPeriodsDto(CardDto Card, IReadOnlyList<PeriodDto> Periods);
 

@@ -95,7 +95,7 @@ public sealed class Rematcher(ITrackerStore store, ICatalog catalog, IClock cloc
         Card card, SharedInputs inputs, CancellationToken cancellationToken)
     {
         var stored = await store.GetPeriodsAsync(card.Id, cancellationToken);
-        var (periods, obsolete) = Reconcile(card, stored);
+        var (periods, obsolete, manualOnly) = Reconcile(card, stored);
 
         var sources = new List<(FeedAccount, IReadOnlyList<StoredTransaction>)>();
         foreach (var account in inputs.Accounts.Where(account => account.CardId == card.Id))
@@ -104,7 +104,8 @@ public sealed class Rematcher(ITrackerStore store, ICatalog catalog, IClock cloc
         }
 
         var transactions = FeedPrecedence.Merge(card.Id, sources, clock.Today);
-        return (periods, obsolete, Matcher.Match(transactions, periods, inputs.Rules, inputs.Options));
+        var matchable = periods.Where(period => !manualOnly.Contains(period.Id));
+        return (periods, obsolete, Matcher.Match(transactions, matchable, inputs.Rules, inputs.Options));
     }
 
     /// <summary>
@@ -112,12 +113,14 @@ public sealed class Rematcher(ITrackerStore store, ICatalog catalog, IClock cloc
     /// A period keeps its identity and its manual usage while its benefit and first day
     /// stay the same; matched usage is always dropped, because the replay rebuilds it.
     /// </summary>
-    private (IReadOnlyList<BenefitPeriod> Periods, IReadOnlyList<Guid> Obsolete) Reconcile(
+    private (IReadOnlyList<BenefitPeriod> Periods, IReadOnlyList<Guid> Obsolete, HashSet<Guid> ManualOnly) Reconcile(
         Card card, IReadOnlyList<BenefitPeriod> stored)
     {
         var window = Window();
         var existing = stored.ToDictionary(period => (period.BenefitId, period.Range.Start));
         var periods = new List<BenefitPeriod>();
+        var keptCombined = new HashSet<(string, DateOnly)>();
+        var manualOnly = new HashSet<Guid>();
 
         var benefits = card.Products
             .Select(assignment => assignment.ProductId)
@@ -128,18 +131,36 @@ public sealed class Rematcher(ITrackerStore store, ICatalog catalog, IClock cloc
         {
             foreach (var spec in PeriodGenerator.Generate(card, benefit, window))
             {
-                if (!existing.Remove((benefit.Id, spec.Range.Start), out var match))
+                // Recorded aggregate usage doesn't identify which orders redeemed which offers.
+                // Keep it rather than guessing or counting the new slots as extra credit.
+                if (benefit.ReplacesCombinedBenefitId is { } parent)
                 {
-                    periods.Add(BenefitPeriod.From(spec, card.Id, benefit.Id));
-                    continue;
+                    var key = (parent, spec.Range.Start);
+                    if (keptCombined.Contains(key))
+                    {
+                        continue;
+                    }
+                    if (existing.TryGetValue(key, out var combined) && combined.Usage.Count > 0)
+                    {
+                        existing.Remove(key);
+                        keptCombined.Add(key);
+                        periods.Add(combined);
+                        manualOnly.Add(combined.Id);
+                        continue;
+                    }
                 }
-
-                periods.Add(BenefitPeriod.Restore(
-                    match.Id, card.Id, benefit.Id, spec.Range, spec.Amount, ManualUsageWithin(match, spec.Amount)));
+                var period = existing.Remove((benefit.Id, spec.Range.Start), out var match)
+                    ? BenefitPeriod.Restore(match.Id, card.Id, benefit.Id, spec.Range, spec.Amount, ManualUsageWithin(match, spec.Amount))
+                    : BenefitPeriod.From(spec, card.Id, benefit.Id);
+                periods.Add(period);
+                if (benefit.ReplacesCombinedBenefitId is not null)
+                {
+                    manualOnly.Add(period.Id);
+                }
             }
         }
 
-        return (periods, existing.Values.Select(period => period.Id).ToArray());
+        return (periods, existing.Values.Select(period => period.Id).ToArray(), manualOnly);
     }
 
     private static IEnumerable<UsageEntry> ManualUsageWithin(BenefitPeriod period, Money amount)

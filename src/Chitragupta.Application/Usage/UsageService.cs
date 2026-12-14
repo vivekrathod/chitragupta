@@ -5,12 +5,16 @@ using Chitragupta.Domain;
 namespace Chitragupta.Application.Usage;
 
 /// <summary>What a person enters by hand: the one-tap "used", a partial amount, and undo.</summary>
-public sealed class UsageService(ITrackerStore store, Rematcher rematcher)
+public sealed class UsageService(ITrackerStore store, Rematcher rematcher, ICatalog catalog)
 {
     /// <param name="amount">Part of the period, or null for everything that is left.</param>
     public async Task MarkUsedAsync(Guid periodId, decimal? amount, string? note, CancellationToken cancellationToken)
     {
         var period = await FindAsync(periodId, cancellationToken);
+        if (amount is not null && catalog.FindBenefit(period.BenefitId)?.ReplacesCombinedBenefitId is not null)
+        {
+            throw new RequestRejectedException("This promo can only be redeemed once. Mark it used instead of entering a partial amount.");
+        }
         try
         {
             if (amount is null)

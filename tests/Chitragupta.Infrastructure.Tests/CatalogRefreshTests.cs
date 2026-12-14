@@ -107,6 +107,33 @@ public class CatalogRefreshTests : IAsyncLifetime
         Assert.Equal("Amex Gold", Catalog.FindProduct("example-gold")!.DisplayName);
     }
 
+    [Fact]
+    public async Task A_dropped_DoorDash_source_row_stays_when_one_split_redemption_was_used()
+    {
+        const string productId = "chase-sapphire-reserve";
+        const string aggregateId = productId + ":doordash-grocery";
+        const string promoId = aggregateId + "-1";
+        var reserve = CatalogFile.BuiltIn().Products.Single(product => product.Id == productId);
+        Catalog.Replace(Catalog.Source with { Products = [.. Catalog.Source.Products, reserve] }, _clock.Now);
+        var store = _services.GetRequiredService<ITrackerStore>();
+        var card = new Card(Guid.NewGuid(), Guid.NewGuid(), productId, new DateOnly(2024, 3, 1), new Anniversary(3, 1));
+        await store.SaveCardAsync(card, Ct);
+        var period = new BenefitPeriod(Guid.NewGuid(), card.Id, promoId,
+            new DateRange(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30)), Money.FromDollars(10));
+        period.MarkUsed("Used before refresh");
+        await store.SavePeriodsAsync([period], Ct);
+        _source.Serves(Newer.Replace("\"cards\": [", """
+            "cards": [ { "id": "chase-sapphire-reserve", "name": "Reserve", "issuer": "CHASE", "benefits": [] },
+            """, StringComparison.Ordinal));
+
+        Assert.True(await Refresher.RunAsync(Ct));
+        Assert.Equal(_clock.Today, Catalog.FindBenefit(promoId)!.LastDay);
+        Assert.Equal(aggregateId, Catalog.FindBenefit(promoId)!.ReplacesCombinedBenefitId);
+
+        await _services.GetRequiredService<Chitragupta.Application.Matching.Rematcher>().RematchCardAsync(card.Id, Ct);
+        Assert.Equal("Used before refresh", Assert.Single((await store.FindPeriodAsync(period.Id, Ct))!.Usage).Note);
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.InternalServerError, "{}", "HttpRequestException")]
     [InlineData(HttpStatusCode.OK, "<html>not the dataset</html>", "JsonReaderException")]

@@ -103,9 +103,13 @@ public sealed class LiveCatalog : ICatalog
     /// Takes a new copy of the source into use and saves it. It is built in full first,
     /// so a copy that does not hold together changes nothing.
     /// </summary>
-    internal void Replace(CatalogFile source, DateTimeOffset at)
+    internal void Replace(CatalogFile source, DateTimeOffset at, IEnumerable<string>? recordedRedemptions = null)
     {
         var loaded = Build(source, _overrides);
+        if (recordedRedemptions?.Any(id => loaded.Catalog.FindBenefit(id)?.ReplacesCombinedBenefitId is null) == true)
+        {
+            throw new InvalidDataException("DoorDash promo terms changed and recorded redemptions could not be carried forward.");
+        }
 
         var file = _file ?? throw new InvalidOperationException("A fixed catalog file is in use, so there is no source to follow.");
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);

@@ -9,7 +9,8 @@ public sealed class BenefitDefinition
         string name,
         DetectionMode detection,
         IEnumerable<BenefitTerms> terms,
-        DateOnly? lastDay = null)
+        DateOnly? lastDay = null,
+        string? replacesCombinedBenefitId = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(productId);
@@ -47,6 +48,7 @@ public sealed class BenefitDefinition
         Detection = detection;
         Terms = ordered;
         LastDay = lastDay;
+        ReplacesCombinedBenefitId = replacesCombinedBenefitId;
     }
 
     public string Id { get; }
@@ -62,6 +64,8 @@ public sealed class BenefitDefinition
 
     /// <summary>The last day the benefit can be used, when it has been discontinued.</summary>
     public DateOnly? LastDay { get; }
+    /// <summary>The aggregate benefit this single redemption replaces.</summary>
+    public string? ReplacesCombinedBenefitId { get; }
 
     public DateRange Lifetime => new(Terms[0].EffectiveFrom, LastDay ?? DateOnly.MaxValue);
 }

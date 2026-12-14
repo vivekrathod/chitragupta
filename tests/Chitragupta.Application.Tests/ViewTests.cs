@@ -9,6 +9,66 @@ namespace Chitragupta.Application.Tests;
 public class ViewTests
 {
     private static CancellationToken Ct => Tracker.Ct;
+    private const string Reserve = "chase-sapphire-reserve";
+    private const string CombinedDoorDash = Reserve + ":doordash-grocery";
+
+    [Fact]
+    public async Task DoorDash_non_restaurant_orders_can_be_marked_used_independently()
+    {
+        await using var tracker = await Tracker.StartAsync(useBuiltInCatalog: true);
+        var owner = await tracker.PersonAsync();
+        var card = await tracker.Cards.AddCardAsync(new(owner.Id, Reserve, new DateOnly(2026, 1, 1), null, null, null, null), Ct);
+
+        var rows = await DoorDashRows(tracker, card.Id);
+        Assert.Equal([10m, 10m], rows.Select(row => row.Amount));
+        Assert.DoesNotContain(rows, row => row.BenefitId == CombinedDoorDash);
+        Assert.All(rows, row => Assert.True(row.SingleRedemption));
+        await Assert.ThrowsAsync<Chitragupta.Application.RequestRejectedException>(
+            () => tracker.Usage.MarkUsedAsync(rows[0].Id, 7m, null, Ct));
+
+        await tracker.Usage.MarkUsedAsync(rows[0].Id, null, null, Ct);
+
+        var updated = await DoorDashRows(tracker, card.Id);
+        Assert.Equal(("Used", 0m), (updated[0].Status, updated[0].Remaining));
+        Assert.Equal(("Open", 10m), (updated[1].Status, updated[1].Remaining));
+        await tracker.Usage.MarkUsedAsync(updated[1].Id, null, null, Ct);
+        await tracker.Usage.UndoManualAsync(updated[0].Id, Ct);
+        Assert.Equal(["Open", "Used"], (await DoorDashRows(tracker, card.Id)).Select(row => row.Status));
+    }
+
+    [Fact]
+    public async Task DoorDash_split_preserves_existing_combined_usage_without_counting_both()
+    {
+        await using var tracker = await Tracker.StartAsync(useBuiltInCatalog: true);
+        var owner = await tracker.PersonAsync();
+        var card = await tracker.Cards.AddCardAsync(new(owner.Id, Reserve, new DateOnly(2026, 1, 1), null, null, null, null), Ct);
+        var start = new DateOnly(2026, 11, 1);
+        var combined = (await tracker.Store.GetPeriodsAsync(card.Id, Ct))
+            .SingleOrDefault(period => period.BenefitId == CombinedDoorDash && period.Range.Start == start)
+            ?? new BenefitPeriod(Guid.NewGuid(), card.Id, CombinedDoorDash,
+                new DateRange(start, new DateOnly(2026, 11, 30)), Money.FromDollars(20));
+        combined.Use(Money.FromDollars(7), UsageSource.Manual, note: "Recorded before the split");
+        await tracker.Store.SavePeriodsAsync([combined], Ct);
+
+        await tracker.Rematcher.RematchCardAsync(card.Id, Ct);
+
+        var row = Assert.Single(await DoorDashRows(tracker, card.Id));
+        Assert.Equal((combined.Id, 20m, 7m, 13m), (row.Id, row.Amount, row.Used, row.Remaining));
+        var stored = await tracker.Store.FindPeriodAsync(combined.Id, Ct);
+        Assert.Equal("Recorded before the split", Assert.Single(stored!.Usage).Note);
+
+        tracker.Clock.Set("2026-12-01 10:00");
+        await tracker.Rematcher.RematchCardAsync(card.Id, Ct);
+
+        Assert.Equal([10m, 10m], (await DoorDashRows(tracker, card.Id)).Select(period => period.Amount));
+        Assert.Equal(Money.FromDollars(7), (await tracker.Store.FindPeriodAsync(combined.Id, Ct))!.Used);
+    }
+
+    private static async Task<PeriodDto[]> DoorDashRows(Tracker tracker, Guid cardId) =>
+        (await tracker.Queries.GetSoonAsync(60, Ct)).Single(group => group.Card.Id == cardId).Periods
+            .Where(period => period.BenefitId.StartsWith(CombinedDoorDash, StringComparison.Ordinal))
+            .OrderBy(period => period.BenefitId)
+            .ToArray();
 
     [Fact]
     public async Task Expiring_soon_lists_unused_and_partly_used_periods_of_both_people_by_end_date()

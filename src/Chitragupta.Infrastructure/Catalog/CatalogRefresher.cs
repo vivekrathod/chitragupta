@@ -56,14 +56,15 @@ public sealed class CatalogRefresher(
 
             var cards = await store.GetCardsAsync(cancellationToken);
             var periods = await store.GetPeriodsAsync(null, cancellationToken);
+            var usedIds = periods.Where(period => period.Usage.Count > 0).Select(period => period.BenefitId).ToHashSet();
             var kept = CatalogPreserver.Keep(
                 previous,
                 fresh,
                 cards.SelectMany(card => card.Products).Select(assignment => assignment.ProductId).ToHashSet(),
-                periods.Where(period => period.Usage.Count > 0).Select(period => period.BenefitId).ToHashSet(),
+                usedIds.Select(JsonCatalog.SourceBenefitId).ToHashSet(),
                 clock.Today);
 
-            catalog.Replace(kept, now);
+            catalog.Replace(kept, now, usedIds.Where(id => id != JsonCatalog.SourceBenefitId(id)));
 
             var changed = (kept with { RetrievedAt = null }).ToJson() != (previous with { RetrievedAt = null }).ToJson();
             logger.LogInformation(

@@ -71,7 +71,7 @@ internal sealed class Tracker : IAsyncDisposable
 
     public BalanceService Balances => Get<BalanceService>();
 
-    public static async Task<Tracker> StartAsync(string now = "2026-11-25 10:00", int pollMinutes = 0, string? poolAccount = null)
+    public static async Task<Tracker> StartAsync(string now = "2026-11-25 10:00", int pollMinutes = 0, string? poolAccount = null, bool useBuiltInCatalog = false)
     {
         var folder = Path.Combine(Path.GetTempPath(), "tracker-tests", Guid.NewGuid().ToString("N"));
         var clock = new FakeClock();
@@ -86,7 +86,10 @@ internal sealed class Tracker : IAsyncDisposable
         services.Replace(ServiceDescriptor.Singleton<IClock>(clock));
         services.Replace(ServiceDescriptor.Singleton<ITransactionFeed>(feed));
         services.Replace(ServiceDescriptor.Singleton<INotifier>(notifier));
-        services.Replace(ServiceDescriptor.Singleton<ICatalog>(new TestCatalog()));
+        if (!useBuiltInCatalog)
+        {
+            services.Replace(ServiceDescriptor.Singleton<ICatalog>(new TestCatalog()));
+        }
         services.Replace(ServiceDescriptor.Singleton<IBalanceChecker>(checker));
 
         var tracker = new Tracker(services.BuildServiceProvider(), folder, clock, feed, notifier, checker);

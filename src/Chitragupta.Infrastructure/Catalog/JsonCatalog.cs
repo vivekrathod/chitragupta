@@ -6,6 +6,13 @@ namespace Chitragupta.Infrastructure.Catalog;
 /// <summary>The catalog built from a catalog file, once its corrections have been laid on top.</summary>
 internal sealed class JsonCatalog : ICatalog
 {
+    private const string CombinedReserveDoorDash = "chase-sapphire-reserve:doordash-grocery";
+    private const string ReserveDoorDashFirst = CombinedReserveDoorDash + "-1";
+    private const string ReserveDoorDashSecond = CombinedReserveDoorDash + "-2";
+
+    internal static string SourceBenefitId(string id) => id is ReserveDoorDashFirst or ReserveDoorDashSecond
+        ? CombinedReserveDoorDash : id;
+
     private readonly Dictionary<string, CardProduct> _products = [];
     private readonly Dictionary<string, List<BenefitDefinition>> _benefitsByProduct = [];
     private readonly Dictionary<string, BenefitDefinition> _benefits = [];
@@ -31,35 +38,52 @@ internal sealed class JsonCatalog : ICatalog
             foreach (var entry in product.Benefits)
             {
                 var benefit = clarifySourceLabels ? ClarifyDoorDash(entry) : entry;
-                var definition = new BenefitDefinition(
-                    benefit.Id,
-                    product.Id,
-                    benefit.Name,
-                    benefit.Detection,
-                    benefit.Terms.Select(terms => new BenefitTerms(
-                        terms.EffectiveFrom, Money.FromDollars(terms.Amount), terms.Cadence, terms.YearBasis)),
-                    benefit.LastDay);
-
-                _benefits.Add(definition.Id, definition);
-                _benefitsByProduct[product.Id].Add(definition);
-
-                if (benefit.Notes is not null)
+                var split = clarifySourceLabels && benefit.Id == CombinedReserveDoorDash
+                    && benefit.Detection == DetectionMode.Manual && benefit.Rules is null or { Count: 0 }
+                    && benefit.Terms.All(term => term.Amount == 20m && term.Cadence == Cadence.Monthly && term.YearBasis == YearBasis.Calendar);
+                AddBenefit(product.Id, benefit, historicalOnly: split);
+                if (split)
                 {
-                    _notes.Add(benefit.Id, benefit.Notes);
+                    const string notes = "Select this promo at DoorDash checkout on a qualifying grocery, convenience, retail, or other non-restaurant order. Use the card that activated DashPass. Each promo requires a separate order; any unused portion is forfeited. Gift cards are excluded and unused promos do not roll over.";
+                    var terms = benefit.Terms.Select(term => term with { Amount = 10m }).ToArray();
+                    AddBenefit(product.Id, benefit with { Id = ReserveDoorDashFirst, Name = "DoorDash Non-Restaurant Promo 1", Terms = terms, Notes = notes }, replaces: benefit.Id);
+                    AddBenefit(product.Id, benefit with { Id = ReserveDoorDashSecond, Name = "DoorDash Non-Restaurant Promo 2", Terms = terms, Notes = notes }, replaces: benefit.Id);
                 }
-
-                if (benefit.GraceDays is not null)
-                {
-                    _graceDays.Add(benefit.Id, benefit.GraceDays.Value);
-                }
-
-                _rules.AddRange((benefit.Rules ?? []).Select(rule => new MatchRule(
-                    benefit.Id,
-                    rule.Keyword,
-                    rule.AmountCeiling is null ? null : Money.FromDollars(rule.AmountCeiling.Value),
-                    rule.Verified)));
             }
         }
+    }
+
+    private void AddBenefit(string productId, CatalogBenefit benefit, bool historicalOnly = false, string? replaces = null)
+    {
+        var definition = new BenefitDefinition(
+            benefit.Id,
+            productId,
+            benefit.Name,
+            benefit.Detection,
+            benefit.Terms.Select(terms => new BenefitTerms(
+                terms.EffectiveFrom, Money.FromDollars(terms.Amount), terms.Cadence, terms.YearBasis)),
+            benefit.LastDay, replacesCombinedBenefitId: replaces);
+        _benefits.Add(definition.Id, definition);
+        if (!historicalOnly)
+        {
+            _benefitsByProduct[productId].Add(definition);
+        }
+
+        if (benefit.Notes is not null)
+        {
+            _notes.Add(benefit.Id, benefit.Notes);
+        }
+
+        if (benefit.GraceDays is not null)
+        {
+            _graceDays.Add(benefit.Id, benefit.GraceDays.Value);
+        }
+
+        _rules.AddRange((benefit.Rules ?? []).Select(rule => new MatchRule(
+            benefit.Id,
+            rule.Keyword,
+            rule.AmountCeiling is null ? null : Money.FromDollars(rule.AmountCeiling.Value),
+            rule.Verified)));
     }
 
     // Clarify the source's generic titles without changing benefit IDs, which tie them to recorded use.
@@ -68,7 +92,7 @@ internal sealed class JsonCatalog : ICatalog
         { Id: "chase-sapphire-reserve:doordash-restaurant", Name: "DoorDash $15 promo" }
             when benefit.Notes?.Contains("any qualifying DoorDash order", StringComparison.OrdinalIgnoreCase) == true
             => benefit with { Name = "DoorDash Any-Order Promo" },
-        { Id: "chase-sapphire-reserve:doordash-grocery", Name: "DoorDash grocery" }
+        { Id: CombinedReserveDoorDash, Name: "DoorDash grocery" }
             => benefit with
             {
                 Name = "DoorDash Non-Restaurant Promos",

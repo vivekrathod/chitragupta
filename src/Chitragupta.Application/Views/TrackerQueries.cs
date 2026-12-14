@@ -458,7 +458,8 @@ public sealed class TrackerQueries(
                 period.Range.End.DayNumber - Today.DayNumber,
                 period.HasDollarValue,
                 period.Usage.Any(entry => entry.Source == UsageSource.Manual),
-                BenefitBasis.Of(terms.Cadence, terms.YearBasis, period.Range));
+                BenefitBasis.Of(terms.Cadence, terms.YearBasis, period.Range),
+                benefit.ReplacesCombinedBenefitId is not null);
         }
     }
 }
