@@ -124,6 +124,93 @@ public class SimpleFinTests
         AssertNoSecret(failure);
     }
 
+    [Theory]
+    [InlineData("""{ "errlist": [ { "code": "gen.quota", "msg": "Too many requests today. Try again tomorrow." } ] }""", "Too many requests today. Try again tomorrow.")]
+    [InlineData("""{ "errors": [ "Access token disabled." ] }""", "Access token disabled.")]
+    [InlineData("Too many requests. SimpleFIN data is only refreshed once every 24 hours.", "Too many requests. SimpleFIN data is only refreshed once every 24 hours.")]
+    [InlineData("<html><body><h1>Forbidden</h1><p>Request limit &amp; quota reached</p></body></html>", "Forbidden Request limit & quota reached")]
+    public async Task A_refusal_shows_what_the_Bridge_said(string body, string expected)
+    {
+        using var folder = new TempFolder();
+        var file = folder.Write("access-url", "https://someuser:s3cr3t-value@bridge.example/simplefin");
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = new StringContent(body) });
+        var feed = new SimpleFinFeed(new HttpClient(handler), new SimpleFinAccess(file), Clock);
+
+        var failure = await Assert.ThrowsAsync<FeedUnavailableException>(
+            () => feed.FetchAsync(new DateRange(DateOnly.Parse("2026-11-11"), DateOnly.Parse("2026-11-25")), Ct));
+
+        Assert.Contains("(403)", failure.Message);
+        Assert.Contains($"\"{expected}\"", failure.Message);
+        Assert.DoesNotContain("revoked", failure.Message);
+    }
+
+    [Fact]
+    public async Task A_refusal_without_a_reason_does_not_claim_the_url_was_revoked()
+    {
+        using var folder = new TempFolder();
+        var file = folder.Write("access-url", "https://someuser:s3cr3t-value@bridge.example/simplefin");
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = new StringContent("{}") });
+        var feed = new SimpleFinFeed(new HttpClient(handler), new SimpleFinAccess(file), Clock);
+
+        var failure = await Assert.ThrowsAsync<FeedUnavailableException>(
+            () => feed.FetchAsync(new DateRange(DateOnly.Parse("2026-11-11"), DateOnly.Parse("2026-11-25")), Ct));
+
+        Assert.Contains("without saying why", failure.Message);
+        Assert.Contains("Active", failure.Message);
+    }
+
+    [Fact]
+    public async Task A_refusal_that_echoes_the_access_url_or_credentials_has_them_taken_out()
+    {
+        using var folder = new TempFolder();
+        var file = folder.Write("access-url", "https://someuser:s3cr3t-value@bridge.example/simplefin");
+        var credentials = Convert.ToBase64String(Encoding.UTF8.GetBytes("someuser:s3cr3t-value"));
+        var body = $"Token disabled for https://someuser:s3cr3t-value@bridge.example/simplefin (user SOMEUSER, key s3cr3t-value, "
+            + $"header Basic {credentials}, also someuser:s3cr3t-value@bridge.example, id 0123456789abcdef0123456789abcdef)";
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = new StringContent(body) });
+        var feed = new SimpleFinFeed(new HttpClient(handler), new SimpleFinAccess(file), Clock);
+
+        var failure = await Assert.ThrowsAsync<FeedUnavailableException>(
+            () => feed.FetchAsync(new DateRange(DateOnly.Parse("2026-11-11"), DateOnly.Parse("2026-11-25")), Ct));
+
+        Assert.Contains("Token disabled for", failure.Message);
+        AssertNoSecret(failure);
+        Assert.DoesNotContain(credentials, failure.ToString());
+        Assert.DoesNotContain("bridge.example", failure.ToString());
+        Assert.DoesNotContain("0123456789abcdef0123456789abcdef", failure.ToString());
+    }
+
+    [Fact]
+    public async Task A_long_refusal_is_cut_short()
+    {
+        using var folder = new TempFolder();
+        var file = folder.Write("access-url", "https://someuser:s3cr3t-value@bridge.example/simplefin");
+        var body = string.Concat(Enumerable.Repeat("Quota reached. ", 2000));
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = new StringContent(body) });
+        var feed = new SimpleFinFeed(new HttpClient(handler), new SimpleFinAccess(file), Clock);
+
+        var failure = await Assert.ThrowsAsync<FeedUnavailableException>(
+            () => feed.FetchAsync(new DateRange(DateOnly.Parse("2026-11-11"), DateOnly.Parse("2026-11-25")), Ct));
+
+        Assert.True(failure.Message.Length < 400, failure.Message);
+        Assert.EndsWith("…\"", failure.Message);
+    }
+
+    [Fact]
+    public async Task The_longest_window_stays_under_the_Bridge_limit_after_widening()
+    {
+        using var folder = new TempFolder();
+        var file = folder.Write("access-url", "https://someuser:s3cr3t-value@bridge.example/simplefin");
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Response) });
+        var feed = new SimpleFinFeed(new HttpClient(handler), new SimpleFinAccess(file), Clock);
+
+        await feed.FetchAsync(new DateRange(DateOnly.Parse("2026-08-28"), DateOnly.Parse("2026-11-25")), Ct);
+
+        var query = System.Web.HttpUtility.ParseQueryString(new Uri(Assert.Single(handler.Requests).Uri).Query);
+        var span = long.Parse(query["end-date"]!) - long.Parse(query["start-date"]!);
+        Assert.Equal(89 * 86400, span);
+    }
+
     [Fact]
     public async Task A_network_failure_is_reported_without_the_original_message()
     {

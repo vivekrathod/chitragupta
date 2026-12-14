@@ -50,8 +50,12 @@ Short notes on the choices that are not obvious from the code, newest concerns f
   zone.
 - **The request window** is the last 14 days, 45 on the first run, and widens after
   a gap so nothing between two successful syncs is skipped. The Bridge caps requests
-  near 90 days and disables a token after about 24 requests a day, so "sync now" is
-  spaced two hours apart.
+  near 90 days (the span sent, after widening to whole UTC days, stays at 89) and
+  disables a token after about 24 requests a day, so "sync now" is spaced two hours apart.
+- **A refusal says what the Bridge said.** A 403 is not always a revoked URL: the Bridge
+  also refuses over quotas and parameters, and its docs ask apps to show its own words.
+  The first 4 KB of a refused body are read, messages taken from JSON or text, anything
+  shaped like a URL, credential or token removed, and the rest cut at 300 characters.
 - **CSV rows have no ids**, so one is derived from date, amount and description, and
   identical rows on one day are numbered. Sign conventions differ by issuer and are
   recognised from the header row.

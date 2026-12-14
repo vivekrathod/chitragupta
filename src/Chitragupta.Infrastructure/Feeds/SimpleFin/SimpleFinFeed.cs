@@ -1,4 +1,3 @@
-using System.Net;
 using Chitragupta.Application.Feeds;
 using Chitragupta.Application.Ports;
 using Chitragupta.Domain;
@@ -10,6 +9,8 @@ internal sealed class SimpleFinFeed(HttpClient http, SimpleFinAccess access, ICl
 {
     public const string FeedName = "simplefin";
 
+    private const int LongestSpanDays = 89;
+
     public string Name => FeedName;
 
     public bool IsConfigured => access.IsConfigured;
@@ -19,9 +20,12 @@ internal sealed class SimpleFinFeed(HttpClient http, SimpleFinAccess access, ICl
         var (endpoint, credentials) = access.Read();
 
         // start-date is inclusive and end-date exclusive, both in epoch seconds. The window is
-        // in local days, so it is widened to whole UTC days that are sure to cover it.
-        var start = Epoch(window.Start);
-        var end = Epoch(window.End.AddDays(2));
+        // in local days, so it is widened to whole UTC days that are sure to cover it. The Bridge
+        // refuses a span of 90 days or more, so the widening never pushes a long window past that.
+        var endDay = window.End.AddDays(2);
+        var startDay = window.Start.DayNumber < endDay.DayNumber - LongestSpanDays ? endDay.AddDays(-LongestSpanDays) : window.Start;
+        var start = Epoch(startDay);
+        var end = Epoch(endDay);
         var url = $"{endpoint.AbsoluteUri.TrimEnd('/')}/accounts?version=2&pending=1&start-date={start}&end-date={end}";
 
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
@@ -32,13 +36,7 @@ internal sealed class SimpleFinFeed(HttpClient http, SimpleFinAccess access, ICl
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                throw new FeedUnavailableException(response.StatusCode switch
-                {
-                    HttpStatusCode.PaymentRequired => "The SimpleFIN Bridge says the subscription needs payment (402).",
-                    HttpStatusCode.Forbidden =>
-                        "The SimpleFIN Bridge refused the access URL (403). It may have been revoked or disabled; create a new app connection.",
-                    _ => $"The SimpleFIN Bridge answered {(int)response.StatusCode}.",
-                });
+                throw new FeedUnavailableException(await BridgeRefusal.DescribeAsync(response, credentials, cancellationToken));
             }
 
             await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
