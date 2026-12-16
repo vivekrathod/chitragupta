@@ -100,10 +100,12 @@ public static class DatasetImporter
             "quarterly" => Cadence.Quarterly,
             "semiannual" => Cadence.Semiannual,
             "annual" => Cadence.Annual,
+            "custom" when benefit.TryGetProperty("intervalMonths", out var interval)
+                && interval.ValueKind == JsonValueKind.Number && interval.GetInt32() == 48 => Cadence.Quadrennial,
             _ => (Cadence?)null,
         };
 
-        // Left out: cadences this tracker does not model (a credit every four years), benefits
+        // Left out: cadences this tracker does not model (anything but monthly to yearly and every four years), benefits
         // that only unlock after a spend threshold, and perks that apply themselves, where
         // there is nothing to use or to forget.
         var isPerk = Text(benefit, "type") == "perk";

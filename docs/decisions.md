@@ -156,13 +156,13 @@ Short notes on the choices that are not obvious from the code, newest concerns f
   against. A correction keeps winning when the source changes that row, and is flagged
   so a person compares the two; silently taking the source's new row could undo a fix,
   and silently keeping ours could hide the source catching up.
-- **A four-year credit is modelled as a yearly slot until cadences grow.** Periods
-  only come in 1, 3, 6 and 12 months, and the conversion drops the source's 48-month
-  cycle. The Platinum cards' Global Entry / TSA PreCheck credit is added as a $120
-  correction on the cardmember year, which overstates it three years in four. The
-  alternative, a 48-month cadence in the domain, is a code change and was left for a
-  separate decision; it would still be counted from the card's anniversary, not from
-  the last credit.
+- **A four-year credit is a cadence, not a yearly slot.** `Cadence.Quadrennial` makes
+  one period of 48 months, counted from the card's anniversary (calendar basis: four whole
+  years from 2000). The conversion maps the source's custom 48-month cycle to it and still
+  leaves out other custom cycles (one card has 60 months) rather than guess. A yearly slot
+  was tried first as a stopgap and was dropped: it showed a fresh unused $120 three years
+  in four and padded the available card value. Counting from the anniversary is not what the
+  issuers do (from the last credit); that needs the use date and is left out on purpose.
 - **The service refreshes the catalog itself, weekly**, instead of waiting for a new
   build. A copy that fails to download, to parse, or that lost half its cards is
   refused and the catalog in use stays.

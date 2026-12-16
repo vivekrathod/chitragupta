@@ -166,6 +166,15 @@ public class ViewTests
     }
 
     [Fact]
+    public void A_four_year_credit_names_its_years_so_it_does_not_read_as_a_yearly_one()
+    {
+        var cycle = new DateRange(DateOnly.Parse("2025-03-10"), DateOnly.Parse("2029-03-09"));
+
+        Assert.Equal("every 4 years, Mar 2025–Mar 2029", BenefitBasis.Of(Cadence.Quadrennial, YearBasis.Cardmember, cycle));
+        Assert.Null(BenefitBasis.Of(Cadence.Quadrennial, null, cycle));
+    }
+
+    [Fact]
     public void A_term_whose_year_is_unknown_gets_no_label()
     {
         var year = new DateRange(DateOnly.Parse("2026-05-01"), DateOnly.Parse("2027-04-30"));

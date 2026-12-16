@@ -83,6 +83,53 @@ public class PeriodGeneratorTests
         }
     }
 
+    public class FourYears
+    {
+        [Fact]
+        public void A_cardmember_cycle_runs_four_years_from_the_anniversary()
+        {
+            var periods = Generate(
+                Terms(Cadence.Quadrennial, YearBasis.Cardmember), Range("2025-05-15", "2033-05-14"), eligibility: Range("2025-05-15", "9999-12-31"));
+
+            Assert.Equal(["2025-05-15..2029-05-14", "2029-05-15..2033-05-14"], Dates(periods));
+        }
+
+        [Fact]
+        public void A_window_inside_a_cycle_returns_the_whole_cycle()
+        {
+            var periods = Generate(
+                Terms(Cadence.Quadrennial, YearBasis.Cardmember), Range("2027-01-01", "2027-01-31"), eligibility: Range("2025-05-15", "9999-12-31"));
+
+            Assert.Equal(["2025-05-15..2029-05-14"], Dates(periods));
+        }
+
+        [Fact]
+        public void A_card_that_closes_early_ends_its_cycle_with_the_card()
+        {
+            var periods = Generate(
+                Terms(Cadence.Quadrennial, YearBasis.Cardmember), Range("2025-05-15", "2033-05-14"), eligibility: Range("2025-05-15", "2027-02-01"));
+
+            Assert.Equal(["2025-05-15..2027-02-01"], Dates(periods));
+        }
+
+        [Fact]
+        public void A_leap_day_anniversary_clamps_without_dragging_the_next_cycle()
+        {
+            var periods = Generate(
+                Terms(Cadence.Quadrennial, YearBasis.Cardmember), Range("2024-02-29", "2033-01-01"), new Anniversary(2, 29), Range("2024-02-29", "9999-12-31"));
+
+            Assert.Equal(["2024-02-29..2028-02-28", "2028-02-29..2032-02-28", "2032-02-29..2036-02-28"], Dates(periods));
+        }
+
+        [Fact]
+        public void A_calendar_cycle_is_a_block_of_four_whole_years_counted_from_2000()
+        {
+            var periods = Generate(Terms(Cadence.Quadrennial, YearBasis.Calendar), Range("2026-01-01", "2029-12-31"));
+
+            Assert.Equal(["2024-01-01..2027-12-31", "2028-01-01..2031-12-31"], Dates(periods));
+        }
+    }
+
     public class CardmemberYear
     {
         [Fact]
@@ -359,6 +406,14 @@ public class PeriodGeneratorTests
             for (var index = 1; index < periods.Count; index++)
             {
                 Assert.Equal(periods[index - 1].Range.End.AddDays(1), periods[index].Range.Start);
+            }
+
+            if (cadence.Months() > 12)
+            {
+                // A multi-year period runs a whole number of years, whichever day it starts on.
+                var years = cadence.Months() / 12;
+                Assert.All(periods.Skip(1), period => Assert.Equal(years, period.Range.End.AddDays(1).Year - period.Range.Start.Year));
+                return;
             }
 
             var perYear = 12 / cadence.Months();

@@ -24,6 +24,7 @@ public class CatalogTests
                 { "id": "lounge", "name": "Lounge passes", "type": "perk", "value": null, "frequency": "annual", "alignment": "anniversary" },
                 { "id": "status", "name": "Elite status", "type": "perk", "value": null, "frequency": "annual", "alignment": "anniversary", "autoApplied": true },
                 { "id": "entry", "name": "Global Entry", "type": "credit", "value": 120, "frequency": "custom", "intervalMonths": 48, "alignment": "anniversary", "matchKeywords": ["global"] },
+                { "id": "fiveyear", "name": "Five-year credit", "type": "credit", "value": 100, "frequency": "custom", "intervalMonths": 60, "alignment": "anniversary", "matchKeywords": ["five"] },
                 { "id": "bonus", "name": "Spend bonus", "type": "credit", "value": 100, "frequency": "annual", "alignment": "calendar", "matchKeywords": ["bonus"],
                   "unlockSpend": { "amount": 10000, "window": "calendar" } }
               ]
@@ -64,6 +65,17 @@ public class CatalogTests
     }
 
     [Fact]
+    public void A_48_month_custom_cycle_is_a_four_year_credit_and_other_custom_cycles_are_left_out()
+    {
+        var entry = Convert().FindBenefit("example-gold:entry")!;
+
+        Assert.Equal(
+            new BenefitTerms(new DateOnly(2000, 1, 1), Money.FromDollars(120), Cadence.Quadrennial, YearBasis.Cardmember),
+            entry.Terms.Single());
+        Assert.Equal(DetectionMode.Automatic, entry.Detection);
+    }
+
+    [Fact]
     public void What_cannot_be_seen_on_a_statement_is_manual_and_what_cannot_be_modelled_is_left_out()
     {
         var catalog = Convert();
@@ -73,9 +85,9 @@ public class CatalogTests
         Assert.Equal((DetectionMode.Manual, Money.Zero), (lounge.Detection, lounge.Terms.Single().Amount));
 
         Assert.Null(catalog.FindBenefit("example-gold:status"));
-        Assert.Null(catalog.FindBenefit("example-gold:entry"));
+        Assert.Null(catalog.FindBenefit("example-gold:fiveyear"));
         Assert.Null(catalog.FindBenefit("example-gold:bonus"));
-        Assert.Equal(4, catalog.BenefitsOf("example-gold").Count);
+        Assert.Equal(5, catalog.BenefitsOf("example-gold").Count);
         Assert.Contains("PAYMENT THANK YOU", catalog.IgnoreKeywords);
     }
 

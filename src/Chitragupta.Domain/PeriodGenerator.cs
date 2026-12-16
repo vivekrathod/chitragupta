@@ -70,6 +70,15 @@ public static class PeriodGenerator
 
     private static DateOnly EndOfCalendarPeriod(DateOnly date, int months)
     {
+        if (months > 12)
+        {
+            // Whole-year blocks, counted from 2000 like the terms themselves, so the same date
+            // always lands in the same block.
+            var years = months / 12;
+            var blockStart = date.Year - (((date.Year - 2000) % years) + years) % years;
+            return new DateOnly(blockStart + years, 1, 1).AddDays(-1);
+        }
+
         var periodIndex = (date.Month - 1) / months;
         var nextStart = new DateOnly(date.Year, 1, 1).AddMonths((periodIndex + 1) * months);
         return nextStart.AddDays(-1);
