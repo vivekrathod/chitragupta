@@ -36,14 +36,17 @@ public sealed class FiveTwentyFourQuery(ITrackerStore store, ICatalog catalog, I
     public static FiveTwentyFourReportDto Compute(
         IEnumerable<Person> people, IEnumerable<Card> cards, ICatalog catalog, DateOnly today)
     {
-        var byPerson = cards.ToLookup(card => card.PersonId);
+        // A card nobody has claimed yet is in no one's count; the report says how many wait for an owner.
+        var owned = cards.Where(card => card.PersonId is not null).ToArray();
+        var byPerson = owned.ToLookup(card => card.PersonId!.Value);
         return new FiveTwentyFourReportDto(
             today,
             Caveats,
             people
                 .OrderBy(person => person.Name, StringComparer.OrdinalIgnoreCase)
                 .Select(person => ForPerson(person, byPerson[person.Id], catalog, today))
-                .ToArray());
+                .ToArray(),
+            cards.Count(card => card.NeedsOwner));
     }
 
     /// <summary>The first day a card opened on the given date no longer counts.</summary>
@@ -120,7 +123,10 @@ public sealed class FiveTwentyFourQuery(ITrackerStore store, ICatalog catalog, I
             card.ClosedOn,
             DropsOffOn(card.OpenedOn),
             isBusiness,
-            card.OpenedOn is { Month: 1, Day: 1 },
+            // A January 1 is usually a placeholder, and so is a date taken from the first transaction a feed
+            // showed. Both are flagged as approximate and used as they stand. An estimate is never earlier
+            // than the real date, so it can only keep a card counted longer than needed, never shorter.
+            card.OpenedOn is { Month: 1, Day: 1 } || card.OpenedOnEstimated,
             classifiedBy);
         return (counts, card.OpenedOn, name, dto);
     }

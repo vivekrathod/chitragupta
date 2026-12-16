@@ -20,6 +20,9 @@ public sealed class TrackerOptions
 
     public int ExpiringSoonDays { get; set; } = 14;
 
+    /// <summary>Whether a new feed account that is a recognised card becomes a tracked card at once. See <c>TrackerSettings</c>.</summary>
+    public bool AutoTrackCards { get; set; } = true;
+
     public int BackupsToKeep { get; set; } = 7;
 
     public SimpleFinOptions SimpleFin { get; set; } = new();

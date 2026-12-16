@@ -1,0 +1,62 @@
+@inject TrackerClient Api
+
+@* One tap says whose card it is. A guess is only put first and marked; nothing is chosen for the person. *@
+<div class="owner-picker" role="group" aria-label="Whose card is @Card.ProductName?">
+    @if (People.Count == 0)
+    {
+        <p class="note">Add the people in the household under Manage first, then say whose this card is.</p>
+    }
+    else
+    {
+        <div class="actions">
+            @foreach (var person in Ordered)
+            {
+                var guess = person.Id == Card.SuggestedOwnerId;
+                <button type="button" class="@(guess ? "primary" : "")" disabled="@_busy" @onclick="() => AssignAsync(person.Id)">
+                    @person.Name@(guess ? " (probably)" : "")
+                </button>
+            }
+        </div>
+        @if (Card.SuggestedOwnerId is not null && Card.SuggestedOwnerReason is not null)
+        {
+            <div class="muted">@Card.SuggestedOwnerReason, so this one is probably @People.FirstOrDefault(person => person.Id == Card.SuggestedOwnerId)?.Name's. It stays unassigned until you tap.</div>
+        }
+    }
+    @if (_error is not null)
+    {
+        <p class="error">@_error</p>
+    }
+</div>
+
+@code {
+    private bool _busy;
+    private string? _error;
+
+    [Parameter, EditorRequired] public CardDto Card { get; set; } = null!;
+
+    [Parameter, EditorRequired] public IReadOnlyList<PersonDto> People { get; set; } = [];
+
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private IEnumerable<PersonDto> Ordered =>
+        People.OrderByDescending(person => person.Id == Card.SuggestedOwnerId).ThenBy(person => person.Name, StringComparer.OrdinalIgnoreCase);
+
+    private async Task AssignAsync(Guid personId)
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            await Api.PostAsync($"api/cards/{Card.Id}/owner", new AssignOwnerRequest(personId));
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception failure) when (failure is ApiException or HttpRequestException)
+        {
+            _error = Format.Failure(failure);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

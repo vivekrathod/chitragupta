@@ -33,15 +33,57 @@ Short notes on the choices that are not obvious from the code, newest concerns f
   This avoids fuzzy de-duplication. One live account per card is assumed: an
   authorised-user account that shows up separately should be dismissed.
 - **Feed account ids are not identity.** Cards have their own ids; feed accounts map
-  to them. An unknown account always waits in the queue: it is never dropped and
-  never becomes a new card by itself.
+  to them. An unknown account is never dropped. It waits in the queue unless it is a
+  recognised card (next entry).
+- **The list of cards is built from the feeds.** Nobody starts with a list of their cards, so a
+  new account whose name gives a product (the same match that suggests one in Review) becomes a
+  card and is mapped at once, and the sync matches what is already stored. Only accounts first
+  seen in that sync are considered, after the linking below has had its chance, and only when no
+  existing card could be the account: a card a person removed, or an account put back in the
+  queue, is never made again behind their back, and a dismissed account is never touched.
+  Checking, savings and accounts that name no product wait as before. CSV imports are mapped by
+  the person who imports them. `AutoTrackCards` turns the rule off.
+- **A card from a feed has no owner until a person says.** The feed does not name the holder and
+  one connection spans the household (the Amex, Chase and Citi logins each hold cards of both
+  people), so guessing would put a card in the wrong person's benefits and 5/24. The card is
+  tracked and listed immediately, flagged "needs owner", and one tap on a person answers it. A
+  guess may be offered (when exactly one person lacks the product that another holds) but is only
+  marked, never applied. Person-keyed views leave an ownerless card out and say so: it is under
+  "Needs owner" on Benefits and Value, and Chase 5/24 shows how many cards wait for an owner.
+  Matching, periods and credits do not depend on the owner, so nothing waits for the answer.
+- **"No owner" is stored as an empty id, not a nullable column.** `Cards.PersonId` was NOT NULL.
+  Making it nullable means SQLite rebuilds the table that `CardProducts` hangs from, on a database
+  holding the only copy of a household's history, and an older build could not read the result.
+  The domain says `Guid?` and one mapping in the store turns null into the empty id (nothing
+  references people from that column), so the migration is a single added column and a rollback
+  to the previous build still opens the data.
+- **A date nobody gave is an estimate, and says so.** A card's opening date is the earliest
+  transaction (posted or made) stored for its accounts, or the day the account was first seen when
+  it has none, and `OpenedOnEstimated` stays on until a person sets the date or confirms it. An
+  estimate follows older history, only earlier: a later sync or a CSV export that reaches back
+  moves it, because a transaction cannot predate the card. A date a person gave never moves.
+- **The anniversary prefers the annual-fee charge.** With a fee in the data, the cardmember year
+  starts on the day it last posted, as in Review before; the opening date is still the first
+  transaction. Without one the anniversary follows the opening date, and moves with it while that
+  is an estimate, or when a person enters the real date. A fee that shows up later takes over from
+  an anniversary that only followed the estimate. One that came from a fee, or that a person set,
+  stays put.
+- **An estimate counts in 5/24 and is flagged.** It is never earlier than the real date, so it can
+  only keep a card counted longer than needed, never drop one: the cautious error for a rule that
+  decides whether to apply. It carries the same "approx. date" mark as a January 1.
+- **Adding a card by hand keeps its old default.** Confirming an account in Review without an
+  opening date still treats the card as open two years before the current year. That is a
+  person's decision about a card they named, and the estimate would turn it into a recent card for
+  5/24 and drop its earlier benefit periods. Only the cards nobody described use the first
+  transaction.
 - **An account is linked without asking only when nothing else fits.** After each
   sync, a new account whose name gives a product is linked to an existing card when
   exactly one open card of that product fits and no other new account wants it. With
   a last four on both sides the digits must match; without, the card must not have a
   live account yet. Linking copies the account's last four to a card that has none.
   Two cards of one product, two accounts for one card, or an account named only after
-  the cardholder wait for a person. A one-word product name ("Gold", "Cash+") is
+  the cardholder wait for a person. An account that fits no card at all is not left to
+  wait if it names a product: it becomes a card of its own (above). A one-word product name ("Gold", "Cash+") is
   believed only when the connection or the account names the issuer.
 - **Transactions of undecided accounts are kept** so that confirming a card matches
   what is already there. Dismissing an account deletes its transactions.
@@ -122,8 +164,7 @@ Short notes on the choices that are not obvious from the code, newest concerns f
   saved copy of the app also answers. The sign-in is therefore started from
   `http://localhost` on the machine that runs the service, once.
 - **An owner is matched to a person by name**, whole or first, and only when exactly one
-  person fits. Anyone else waits: a result never creates a person, as a feed account
-  never creates a card.
+  person fits. Anyone else waits: a result never creates a person.
 - **Program names are the catalog's where it has one**, so a balance reads like the
   program on the card. They are compared without regard to case and the first spelling
   seen is kept.

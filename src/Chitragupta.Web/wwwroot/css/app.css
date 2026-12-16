@@ -278,6 +278,11 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .segmented button { border: 0; border-radius: 0; padding: 5px 12px; background: var(--surface); color: var(--muted); }
 .segmented button.on { background: var(--accent); color: #fff; }
 
+/* A card the feed found: tracked already, waiting only to be told whose it is. */
+.new-card { border-left: 4px solid var(--warn); }
+.new-card .estimate { margin: 10px 0 0; }
+.owner-picker .actions { margin-top: 4px; }
+
 .summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
 .summary a { text-decoration: none; }
 

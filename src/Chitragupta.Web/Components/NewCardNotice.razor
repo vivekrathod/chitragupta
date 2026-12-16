@@ -1,0 +1,88 @@
+@inject TrackerClient Api
+
+@* A card the feed found and Chitragupta started tracking at once. A notice, not a gate: it counts already. *@
+<section class="card new-card" aria-label="New card found: @Title">
+    <div class="head">
+        <h3>New card found: @Title</h3>
+        <span class="chip">tracked automatically</span>
+    </div>
+    <div class="muted">
+        @if (Card.LinkedAccounts.Count > 0)
+        {
+            <text>From @string.Join("; ", Card.LinkedAccounts). </text>
+        }
+        Its credits are being counted already.
+    </div>
+
+    @if (Card.NeedsOwner)
+    {
+        <label>Whose card is it?</label>
+        <OwnerPicker Card="Card" People="People" OnChanged="OnChanged" />
+    }
+    else
+    {
+        <div class="muted">Owner: @Card.PersonName</div>
+    }
+
+    @if (Card.OpenedOnEstimated)
+    {
+        <p class="estimate">
+            Opened date estimated from the first transaction on @Format.LongDay(Card.OpenedOn). Change?
+            The cardmember year starts @Format.Month(Card.AnniversaryMonth) @Card.AnniversaryDay.
+        </p>
+        <div class="fields">
+            <div>
+                <label>Opened on</label>
+                <input type="date" @bind="_openedOn" />
+            </div>
+        </div>
+        <div class="actions">
+            <button type="button" class="primary" disabled="@(_busy || _openedOn is null || _openedOn == Card.OpenedOn)" @onclick="SetAsync">Use this date</button>
+            <button type="button" disabled="@_busy" @onclick="ConfirmAsync">That date is right</button>
+        </div>
+    }
+
+    @if (_error is not null)
+    {
+        <p class="error">@_error</p>
+    }
+</section>
+
+@code {
+    private bool _busy;
+    private string? _error;
+    private DateOnly? _openedOn;
+
+    [Parameter, EditorRequired] public CardDto Card { get; set; } = null!;
+
+    [Parameter, EditorRequired] public IReadOnlyList<PersonDto> People { get; set; } = [];
+
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private string Title => $"{Card.ProductName}{(Card.LastFour is null ? "" : $" ({Card.LastFour})")}";
+
+    protected override void OnParametersSet() => _openedOn ??= Card.OpenedOn;
+
+    private Task SetAsync() => RunAsync(() => Api.PostAsync($"api/cards/{Card.Id}/opened-on", new SetOpenedOnRequest(_openedOn!.Value)));
+
+    private Task ConfirmAsync() => RunAsync(() => Api.PostAsync($"api/cards/{Card.Id}/confirm-opened"));
+
+    private async Task RunAsync(Func<Task> change)
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            await change();
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception failure) when (failure is ApiException or HttpRequestException)
+        {
+            _error = Format.Failure(failure);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

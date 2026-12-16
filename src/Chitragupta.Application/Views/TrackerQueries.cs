@@ -1,4 +1,5 @@
 using Chitragupta.Application.Balances;
+using Chitragupta.Application.Cards;
 using Chitragupta.Application.Ports;
 using Chitragupta.Application.Sync;
 using Chitragupta.Contracts;
@@ -362,7 +363,8 @@ public sealed class TrackerQueries(
             (await store.GetReviewItemsAsync(cancellationToken)).Count,
             accounts.Count(account => account.Status == FeedAccountStatus.New),
             health.Connections.Count(connection => connection.LastError is not null) + (health.LastFailure is null ? 0 : 1),
-            balanceProblems);
+            balanceProblems,
+            (await store.GetCardsAsync(cancellationToken)).Count(card => card.NeedsOwner || card.OpenedOnEstimated));
     }
 
     public SyncRunDto ToDto(SyncRun run) => new(
@@ -394,10 +396,11 @@ public sealed class TrackerQueries(
         {
             var product = catalog.FindProduct(card.CurrentProductId);
             var yearStart = card.CardmemberYearStart(today);
+            var suggestion = card.NeedsOwner ? CardOwner.Suggest(card, people.Values, domain.Values) : null;
             return new CardDto(
                 card.Id,
                 card.PersonId,
-                people.GetValueOrDefault(card.PersonId)?.Name ?? "",
+                CardOwner.NameOf(card, people),
                 card.CurrentProductId,
                 product?.DisplayName ?? card.CurrentProductId,
                 card.LastFour,
@@ -416,7 +419,11 @@ public sealed class TrackerQueries(
                 // Something recurring to track: a benefit its product still has, or a period still running
                 // from a product it had before.
                 withOpenPeriods.Contains(card.Id)
-                    || catalog.BenefitsOf(card.CurrentProductId).Any(benefit => benefit.LastDay is null || benefit.LastDay >= today));
+                    || catalog.BenefitsOf(card.CurrentProductId).Any(benefit => benefit.LastDay is null || benefit.LastDay >= today),
+                card.NeedsOwner,
+                card.OpenedOnEstimated,
+                suggestion?.PersonId,
+                suggestion?.Reason);
         });
 
         return new Snapshot(domain, cards, periods, catalog, today);

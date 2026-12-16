@@ -17,6 +17,10 @@ internal sealed class Household : HttpMessageHandler
 
     public List<string> Sent { get; } = [];
 
+    public int NeedsOwnerCount { get; set; }
+
+    public List<PersonDto> Persons { get; } = [new(Guid.NewGuid(), "Alex"), new(Guid.NewGuid(), "Blair")];
+
     /// <summary>Two people, four cards, one of them with nothing to track.</summary>
     public static Household Sample()
     {
@@ -47,6 +51,16 @@ internal sealed class Household : HttpMessageHandler
         return group;
     }
 
+    /// <summary>A card the feed found, for which nobody has said whose it is.</summary>
+    public CardDto NeedsOwner(string product, string lastFour, Guid? suggestedOwner = null, string? reason = null, bool estimated = true)
+    {
+        var card = new CardDto(Guid.NewGuid(), null, CardDto.NoOwnerName, product, product, lastFour, new DateOnly(2026, 2, 20), null, 2, 20,
+            895m, Today.AddDays(100), null, ["American Express: Business Platinum Card (1002)"], HasBenefits: false,
+            NeedsOwner: true, OpenedOnEstimated: estimated, SuggestedOwnerId: suggestedOwner, SuggestedOwnerReason: reason);
+        Cards.Add(new CardPeriodsDto(card, []));
+        return card;
+    }
+
     public static PeriodDto Period(string name, int daysLeft, decimal amount, decimal used = 0m, string? notes = null, string? basis = null) =>
         new(Guid.NewGuid(), Guid.Empty, "", "", $"test:{name.ToLowerInvariant().Replace(' ', '-')}", name, notes, true, Today.AddDays(-20), Today.AddDays(daysLeft),
             amount, used, amount - used, used == 0m ? "Unused" : used < amount ? "PartlyUsed" : "Used", daysLeft, amount > 0m, used > 0m, basis);
@@ -68,8 +82,9 @@ internal sealed class Household : HttpMessageHandler
         {
             "/api/this-period" => Cards,
             "/api/balances" => new BalancesDto(Balances, []),
-            "/api/five24" => new FiveTwentyFourReportDto(Today, ["A caveat."], People),
+            "/api/five24" => new FiveTwentyFourReportDto(Today, ["A caveat."], People, NeedsOwnerCount),
             "/api/summary" => new SummaryDto(4, 0, 0, 0),
+            "/api/people" => Persons,
             _ => throw new InvalidOperationException($"Unexpected request: {path}"),
         };
         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(body, body.GetType()) });

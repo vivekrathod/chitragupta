@@ -40,6 +40,7 @@ public static class TrackerServices
             TrackingStart = options.TrackingStart,
             HorizonDays = options.HorizonDays,
             ExpiringSoonDays = options.ExpiringSoonDays,
+            AutoTrackCards = options.AutoTrackCards,
             SyncWindowDays = options.SimpleFin.WindowDays,
             FirstSyncWindowDays = options.SimpleFin.FirstWindowDays,
             MinutesBetweenSyncs = options.SimpleFin.MinutesBetweenSyncs,

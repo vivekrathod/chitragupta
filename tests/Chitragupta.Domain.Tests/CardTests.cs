@@ -98,4 +98,72 @@ public class CardTests
         Assert.Throws<ArgumentException>(
             () => new Card(Guid.NewGuid(), Guid.NewGuid(), "a", D("2022-05-15"), new Anniversary(5, 15), lastFour));
     }
+
+    [Fact]
+    public void A_card_a_feed_found_has_no_owner_and_an_estimated_opening_date()
+    {
+        var card = Card.Discovered(Guid.NewGuid(), "amex-gold", D("2026-11-03"), new Anniversary(11, 3), "1234");
+
+        Assert.True(card.NeedsOwner);
+        Assert.Null(card.PersonId);
+        Assert.True(card.OpenedOnEstimated);
+        Assert.Equal([DateRange.From(D("2026-11-03"))], card.DaysOn("amex-gold"));
+    }
+
+    [Fact]
+    public void An_owner_is_a_person_and_can_be_put_right_later()
+    {
+        var card = Card.Discovered(Guid.NewGuid(), "amex-gold", D("2026-11-03"), new Anniversary(11, 3), null);
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+
+        Assert.Throws<ArgumentException>(() => card.AssignOwner(Guid.Empty));
+        card.AssignOwner(first);
+        card.AssignOwner(second);
+
+        Assert.False(card.NeedsOwner);
+        Assert.Equal(second, card.PersonId);
+    }
+
+    [Fact]
+    public void Setting_the_opening_date_moves_the_first_product_with_it_and_ends_the_estimate()
+    {
+        var card = Card.Discovered(Guid.NewGuid(), "amex-gold", D("2026-11-03"), new Anniversary(11, 3), null);
+
+        card.CorrectOpenedOn(D("2024-05-06"));
+
+        Assert.Equal((D("2024-05-06"), false), (card.OpenedOn, card.OpenedOnEstimated));
+        Assert.Equal([DateRange.From(D("2024-05-06"))], card.DaysOn("amex-gold"));
+    }
+
+    [Fact]
+    public void An_opening_date_cannot_pass_a_product_change_or_the_closing_day()
+    {
+        var card = OpenCard("chase-sapphire-preferred", "2022-05-15");
+        card.ChangeProduct("chase-sapphire-reserve", D("2026-02-01"));
+        card.Close(D("2026-06-01"));
+
+        Assert.Throws<InvalidOperationException>(() => card.CorrectOpenedOn(D("2026-02-01")));
+        Assert.Throws<InvalidOperationException>(() => card.CorrectOpenedOn(D("2026-07-01")));
+        card.CorrectOpenedOn(D("2021-01-10"));
+        Assert.Equal([new DateRange(D("2021-01-10"), D("2026-01-31"))], card.DaysOn("chase-sapphire-preferred"));
+    }
+
+    [Fact]
+    public void Only_an_estimate_follows_older_history_and_only_earlier()
+    {
+        var estimate = Card.Discovered(Guid.NewGuid(), "amex-gold", D("2026-11-10"), new Anniversary(11, 10), null);
+        estimate.ReviseEstimate(D("2026-11-20"));
+        Assert.Equal(D("2026-11-10"), estimate.OpenedOn);
+        estimate.ReviseEstimate(D("2026-11-02"));
+        Assert.Equal((D("2026-11-02"), true), (estimate.OpenedOn, estimate.OpenedOnEstimated));
+
+        estimate.ConfirmOpenedOn();
+        estimate.ReviseEstimate(D("2026-10-01"));
+        Assert.Equal((D("2026-11-02"), false), (estimate.OpenedOn, estimate.OpenedOnEstimated));
+
+        var given = OpenCard("amex-gold", "2022-05-15");
+        given.ReviseEstimate(D("2020-01-01"));
+        Assert.Equal(D("2022-05-15"), given.OpenedOn);
+    }
 }

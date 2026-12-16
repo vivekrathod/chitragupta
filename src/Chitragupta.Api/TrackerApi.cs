@@ -111,6 +111,21 @@ internal static class TrackerApi
             await cards.UpdateAsync(id, request, ct);
             return Results.NoContent();
         });
+        api.MapPost("/cards/{id:guid}/owner", async (Guid id, AssignOwnerRequest request, CardService cards, CancellationToken ct) =>
+        {
+            await cards.AssignOwnerAsync(id, request.PersonId, ct);
+            return Results.NoContent();
+        });
+        api.MapPost("/cards/{id:guid}/opened-on", async (Guid id, SetOpenedOnRequest request, CardService cards, CancellationToken ct) =>
+        {
+            await cards.SetOpenedOnAsync(id, request.OpenedOn, ct);
+            return Results.NoContent();
+        });
+        api.MapPost("/cards/{id:guid}/confirm-opened", async (Guid id, CardService cards, CancellationToken ct) =>
+        {
+            await cards.ConfirmOpenedOnAsync(id, ct);
+            return Results.NoContent();
+        });
         api.MapPost("/cards/{id:guid}/product", async (Guid id, ChangeProductRequest request, CardService cards, CancellationToken ct) =>
         {
             await cards.ChangeProductAsync(id, request.ProductId, request.On, ct);

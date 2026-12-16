@@ -28,7 +28,7 @@
     <h2>Cards (@_cards!.Count)</h2>
     @foreach (var card in _cards)
     {
-        <CardEditor @key="card.Id" Card="card" Products="_products!" OnChanged="LoadAsync" />
+        <CardEditor @key="card.Id" Card="card" Products="_products!" People="_people!" OnChanged="LoadAsync" />
     }
 
     <h2>Add a card that is not in the feed</h2>

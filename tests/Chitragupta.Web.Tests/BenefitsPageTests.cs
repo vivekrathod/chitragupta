@@ -203,4 +203,37 @@ public sealed class BenefitsPageTests : IDisposable
 
         Assert.Equal("http://localhost/manage?state=abc&code=def", navigation.Uri);
     }
+
+    [Fact]
+    public void A_card_nobody_owns_yet_asks_whose_it_is_and_one_tap_answers()
+    {
+        var blair = _home.Persons[1];
+        var card = _home.NeedsOwner("Business Platinum", "1002", blair.Id, "Alex already has this card");
+
+        var page = Open();
+
+        var banner = page.Find($"section[aria-label='Needs an owner: Business Platinum']");
+        Assert.Contains("needs owner", banner.TextContent);
+        var taps = banner.QuerySelectorAll(".owner-picker button").Select(button => button.TextContent.Trim()).ToArray();
+        // The guess comes first and is marked; the other person is one tap away too.
+        Assert.Equal(["Blair (probably)", "Alex"], taps);
+        Assert.Contains("It stays unassigned until you tap.", banner.TextContent);
+        Assert.DoesNotContain(_home.Sent, sent => sent.Contains("/owner"));
+
+        banner.QuerySelectorAll(".owner-picker button").First(button => button.TextContent.Contains("Alex")).Click();
+
+        Assert.Equal([$"POST /api/cards/{card.Id}/owner"], _home.Sent);
+    }
+
+    [Fact]
+    public void Chase_524_says_how_many_cards_wait_for_an_owner()
+    {
+        _home.NeedsOwner("Business Platinum", "1002");
+        _home.NeedsOwnerCount = 1;
+
+        var page = Open();
+        page.Find(".five24 .fold-head").Click();
+
+        Assert.Contains("1 card is not counted for anyone until you say whose it is", page.Find(".five24").TextContent);
+    }
 }

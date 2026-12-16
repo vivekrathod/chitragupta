@@ -15,7 +15,7 @@ namespace Chitragupta.Infrastructure.Persistence.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
             modelBuilder.Entity("Chitragupta.Infrastructure.Persistence.AcknowledgedFlagRow", b =>
                 {
@@ -166,6 +166,9 @@ namespace Chitragupta.Infrastructure.Persistence.Migrations
 
                     b.Property<DateOnly>("OpenedOn")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("OpenedOnEstimated")
+                        .HasColumnType("INTEGER");
 
                     b.Property<Guid>("PersonId")
                         .HasColumnType("TEXT");

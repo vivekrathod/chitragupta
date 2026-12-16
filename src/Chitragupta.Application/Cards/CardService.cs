@@ -128,6 +128,140 @@ public sealed class CardService(ITrackerStore store, ICatalog catalog, Rematcher
         return card;
     }
 
+    /// <summary>
+    /// Turns new feed accounts that are a recognised card product into tracked cards, so the list of
+    /// cards is built from what the feeds show. The feed does not say whose a card is, and a bank
+    /// connection spans the whole household, so the card starts without an owner and a person says.
+    /// Its opening date is the first transaction seen on the account, marked as an estimate; its
+    /// anniversary follows the last annual-fee charge when one is stored, else that date.
+    /// </summary>
+    /// <remarks>
+    /// Only the accounts given are considered, those first seen in this sync: an account a person
+    /// put back in the queue, or removed a card from, is never turned into a card behind their back.
+    /// An account that could be an existing card (the same product, no other live account or the same
+    /// digits) is left to <see cref="LinkCertainAsync"/> and, when that is not certain, to a person.
+    /// Matching is left to the caller, which replays once for the whole batch.
+    /// </remarks>
+    /// <returns>How many cards were created.</returns>
+    public async Task<int> AutoTrackAsync(IReadOnlyCollection<Guid> newAccountIds, CancellationToken cancellationToken)
+    {
+        if (newAccountIds.Count == 0)
+        {
+            return 0;
+        }
+
+        var candidates = (await GetNewAccountsAsync(cancellationToken))
+            .Where(waiting => newAccountIds.Contains(waiting.Id)
+                && waiting.Feed != TrackerSettings.CsvFeedName
+                && waiting.SuggestedProductId is not null
+                && waiting.SuggestedCardIds.Count == 0)
+            .ToArray();
+
+        foreach (var waiting in candidates)
+        {
+            var account = await FindAccountAsync(waiting.Id, cancellationToken);
+            var transactions = await store.GetTransactionsAsync(account.Id, cancellationToken);
+
+            // An account with nothing in it yet is a card that has only just appeared: today.
+            var firstActivity = EarliestActivity(transactions) ?? clock.ToLocalDate(account.FirstSeenAt);
+            var card = Card.Discovered(
+                Guid.NewGuid(), waiting.SuggestedProductId!, firstActivity, EstimatedAnniversary(firstActivity, transactions), account.LastFour);
+
+            await store.SaveCardAsync(card, cancellationToken);
+            account.MapTo(card.Id);
+            await store.SaveFeedAccountAsync(account, cancellationToken);
+        }
+
+        return candidates.Length;
+    }
+
+    /// <summary>
+    /// More history can arrive after a card was found: a later sync, or a CSV export that reaches back
+    /// further. While a card's opening date is still an estimate it follows the earliest transaction on
+    /// its accounts, only ever earlier. An anniversary that was taken from the estimate moves with it,
+    /// or to the annual-fee date once one shows. A date a person set or confirmed is never touched.
+    /// </summary>
+    /// <returns>How many cards changed.</returns>
+    public async Task<int> ReviseEstimatedDatesAsync(CancellationToken cancellationToken)
+    {
+        var estimated = (await store.GetCardsAsync(cancellationToken)).Where(card => card.OpenedOnEstimated).ToArray();
+        if (estimated.Length == 0)
+        {
+            return 0;
+        }
+
+        var accounts = await store.GetFeedAccountsAsync(cancellationToken);
+        var changed = 0;
+        foreach (var card in estimated)
+        {
+            var transactions = new List<StoredTransaction>();
+            foreach (var account in accounts.Where(account => account.CardId == card.Id))
+            {
+                transactions.AddRange(await store.GetTransactionsAsync(account.Id, cancellationToken));
+            }
+
+            if (EarliestActivity(transactions) is not { } earliest)
+            {
+                continue;
+            }
+
+            var followedTheDate = card.Anniversary == Anniversary.Of(card.OpenedOn);
+            var (openedOn, anniversary) = (card.OpenedOn, card.Anniversary);
+            card.ReviseEstimate(earliest);
+            if (followedTheDate)
+            {
+                card.CorrectAnniversary(EstimatedAnniversary(card.OpenedOn, transactions));
+            }
+
+            if (card.OpenedOn != openedOn || card.Anniversary != anniversary)
+            {
+                await store.SaveCardAsync(card, cancellationToken);
+                changed++;
+            }
+        }
+
+        return changed;
+    }
+
+    /// <summary>Says whose card it is. Nothing assigns an owner but a person.</summary>
+    public async Task AssignOwnerAsync(Guid cardId, Guid personId, CancellationToken cancellationToken)
+    {
+        var card = await FindCardAsync(cardId, cancellationToken);
+        if ((await store.GetPeopleAsync(cancellationToken)).All(person => person.Id != personId))
+        {
+            throw new NotFoundException("The person");
+        }
+
+        Guard(() => card.AssignOwner(personId));
+        await store.SaveCardAsync(card, cancellationToken);
+    }
+
+    /// <summary>
+    /// A person gives the day the card was opened, which ends its being an estimate. An anniversary that
+    /// was following the old date follows the new one; one that came from the annual fee, or that a
+    /// person set, stays where it is.
+    /// </summary>
+    public async Task SetOpenedOnAsync(Guid cardId, DateOnly openedOn, CancellationToken cancellationToken)
+    {
+        var card = await FindCardAsync(cardId, cancellationToken);
+        var followedTheDate = card.Anniversary == Anniversary.Of(card.OpenedOn);
+        Guard(() => card.CorrectOpenedOn(openedOn));
+        if (followedTheDate)
+        {
+            card.CorrectAnniversary(Anniversary.Of(openedOn));
+        }
+
+        await SaveAndRematchAsync(card, cancellationToken);
+    }
+
+    /// <summary>The opening date, as it stands, is right: it is no longer shown as an estimate.</summary>
+    public async Task ConfirmOpenedOnAsync(Guid cardId, CancellationToken cancellationToken)
+    {
+        var card = await FindCardAsync(cardId, cancellationToken);
+        card.ConfirmOpenedOn();
+        await store.SaveCardAsync(card, cancellationToken);
+    }
+
     /// <summary>A card with no feed account, for an issuer the Bridge is not connected to.</summary>
     public async Task<Card> AddCardAsync(AddCardRequest request, CancellationToken cancellationToken)
     {
@@ -292,6 +426,21 @@ public sealed class CardService(ITrackerStore store, ICatalog catalog, Rematcher
                 && (transaction.Description.Contains("FEE", StringComparison.OrdinalIgnoreCase)
                     || transaction.Description.Contains("MEMBERSHIP", StringComparison.OrdinalIgnoreCase)))
             .Max(transaction => transaction.PostedOn);
+
+    /// <summary>The earliest day any stored transaction was posted or made, pending ones included.</summary>
+    internal static DateOnly? EarliestActivity(IEnumerable<StoredTransaction> transactions) =>
+        transactions
+            .SelectMany(transaction => new[] { transaction.PostedOn, transaction.TransactedOn })
+            .Where(day => day is not null)
+            .Min();
+
+    /// <summary>
+    /// The start of the cardmember year for a card whose opening is not known: the day the annual fee
+    /// last posted, when the transactions show one, since that is when the issuer starts the year;
+    /// otherwise the day of the first transaction, which is the opening day if it was a new card.
+    /// </summary>
+    private static Anniversary EstimatedAnniversary(DateOnly firstActivity, IEnumerable<StoredTransaction> transactions) =>
+        Anniversary.Of(AnnualFeeDate(transactions) ?? firstActivity);
 
     private async Task<Card> CreateCardAsync(
         Guid personId,
