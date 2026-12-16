@@ -52,12 +52,13 @@ internal sealed class Household : HttpMessageHandler
     }
 
     /// <summary>A card the feed found, for which nobody has said whose it is.</summary>
-    public CardDto NeedsOwner(string product, string lastFour, Guid? suggestedOwner = null, string? reason = null, bool estimated = true)
+    public CardDto NeedsOwner(
+        string product, string lastFour, Guid? suggestedOwner = null, string? reason = null, bool estimated = true, params PeriodDto[] periods)
     {
         var card = new CardDto(Guid.NewGuid(), null, CardDto.NoOwnerName, product, product, lastFour, new DateOnly(2026, 2, 20), null, 2, 20,
-            895m, Today.AddDays(100), null, ["American Express: Business Platinum Card (1002)"], HasBenefits: false,
+            895m, Today.AddDays(100), null, ["American Express: Business Platinum Card (1002)"], HasBenefits: periods.Length > 0,
             NeedsOwner: true, OpenedOnEstimated: estimated, SuggestedOwnerId: suggestedOwner, SuggestedOwnerReason: reason);
-        Cards.Add(new CardPeriodsDto(card, []));
+        Cards.Add(new CardPeriodsDto(card, [.. periods.Select(period => period with { CardId = card.Id, CardName = product, PersonName = card.PersonName })]));
         return card;
     }
 

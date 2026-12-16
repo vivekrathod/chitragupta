@@ -19,7 +19,7 @@
     @* A card the feed found has no owner until somebody says. It is tracked and listed meanwhile. *@
     @foreach (var card in _groups!.Select(group => group.Card).Where(card => card.NeedsOwner && card.ClosedOn is null))
     {
-        <section class="card new-card" @key="card.Id" aria-label="Needs an owner: @card.ProductName">
+        <section class="card new-card" @key='("owner", card.Id)' aria-label="Needs an owner: @card.ProductName">
             <div class="head">
                 <h3>@card.ProductName @(card.LastFour is null ? "" : $"···{card.LastFour}")</h3>
                 <span class="chip soon">needs owner</span>

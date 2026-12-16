@@ -1,6 +1,7 @@
 using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
+using Chitragupta.Contracts;
 using Chitragupta.Web.Layout;
 using Chitragupta.Web.Pages;
 using Microsoft.AspNetCore.Components;
@@ -235,5 +236,19 @@ public sealed class BenefitsPageTests : IDisposable
         page.Find(".five24 .fold-head").Click();
 
         Assert.Contains("1 card is not counted for anyone until you say whose it is", page.Find(".five24").TextContent);
+    }
+
+    [Fact]
+    public void An_ownerless_card_is_listed_under_its_own_heading_when_everything_is_shown()
+    {
+        // The same card is in the owner prompt at the top and in the list below, which keys both by its id.
+        _home.NeedsOwner("Business Platinum", "1002", periods: Household.Period("Clear credit", 40, 100m));
+
+        var page = Open();
+        Button(page, "All dates").Click();
+
+        Assert.Contains(CardDto.NoOwnerName, page.FindAll("h2").Select(heading => heading.TextContent));
+        Assert.Contains("Business Platinum", Cards(page).Single(name => name.StartsWith("Business")));
+        Assert.Single(page.FindAll(".owner-picker"));
     }
 }
