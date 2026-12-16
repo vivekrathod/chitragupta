@@ -278,6 +278,8 @@ repository.
 - Sign in to a loyalty program. udaan does that, on a desktop, when the tracker asks; see "Miles and points".
 - Benefits on a cycle other than monthly, quarterly, semiannual or annual (a Global
   Entry credit every four years), and benefits that unlock after a spend threshold.
+  The Platinum cards' Global Entry / TSA PreCheck credit is listed anyway, as a yearly
+  slot (see Catalog); other cards that have it in the source do not show it yet.
 - Anything that needs an issuer login.
 
 ## Catalog
@@ -304,6 +306,12 @@ see `catalog/NOTICE.md`), and the tracker stays in step with it:
   while a card has it, and a dropped benefit stays, as ended, while use is recorded
   against it. If the download fails or the file looks broken, the catalog in use stays
   and the problem is shown.
+
+The source's four-year credits (Global Entry / TSA PreCheck) are left out by the
+conversion. Amex Platinum and Business Platinum have it added as a correction: $120 on
+the cardmember year, so a new slot opens each anniversary although Amex pays it once
+per card in 4 years. Use it in the year you apply or renew and ignore it in the others.
+Its keywords are unverified, so a credit is suggested on Review for you to confirm.
 
 The dataset's keywords are single words, so every rule is capped at the benefit's
 amount, and a rule nobody has verified against a real statement only suggests a match
