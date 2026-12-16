@@ -1,3 +1,4 @@
+using Chitragupta.Application.Cards;
 using Chitragupta.Application.Matching;
 using Chitragupta.Application.Ports;
 using Chitragupta.Contracts;
@@ -43,7 +44,7 @@ public sealed class ReviewService(ITrackerStore store, ICatalog catalog, Rematch
                 item.Reason.ToString(),
                 card.Id,
                 catalog.FindProduct(card.CurrentProductId)?.DisplayName ?? card.CurrentProductId,
-                people.GetValueOrDefault(card.PersonId)?.Name ?? "",
+                CardOwner.NameOf(card, people),
                 transaction.Id,
                 transaction.PostedOn ?? transaction.TransactedOn,
                 item.Amount.Dollars,

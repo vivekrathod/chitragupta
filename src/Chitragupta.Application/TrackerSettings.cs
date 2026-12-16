@@ -26,6 +26,12 @@ public sealed record TrackerSettings
 
     public int ExpiringSoonDays { get; init; } = 14;
 
+    /// <summary>
+    /// A new feed account that is a recognised card product becomes a tracked card at once, without an
+    /// owner. Off, every new account waits in Review until a person decides, as before.
+    /// </summary>
+    public bool AutoTrackCards { get; init; } = true;
+
     public IReadOnlyList<int> NudgeDaysBefore { get; init; } = [7, 2];
 
     /// <summary>Miles lapse rarely and take planning to save, so their reminders start much earlier.</summary>

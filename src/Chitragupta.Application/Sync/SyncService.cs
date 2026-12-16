@@ -139,13 +139,20 @@ public sealed class SyncService(
         var received = 0;
         var changed = 0;
         DateOnly? newestReturned = null;
+        var firstSeenNow = new List<Guid>();
 
         foreach (var data in snapshot.Accounts)
         {
+            var wasKnown = known.ContainsKey(data.AccountId);
             var account = await TrackAsync(feed.Name, data, known, mapNewAccountsTo, startedAt, cancellationToken);
             if (account.Status == FeedAccountStatus.Dismissed)
             {
                 continue;
+            }
+
+            if (!wasKnown && account.Status == FeedAccountStatus.New)
+            {
+                firstSeenNow.Add(account.Id);
             }
 
             received += data.Transactions.Count;
@@ -160,6 +167,16 @@ public sealed class SyncService(
 
         // A new account that can only be one card is linked here, so its credits count at once.
         await cards.LinkCertainAsync(cancellationToken);
+
+        // One that is a recognised card and could be none of the cards already there becomes a card of
+        // its own, so the list is built from what the feeds show. Who owns it is left to a person.
+        if (settings.AutoTrackCards)
+        {
+            await cards.AutoTrackAsync(firstSeenNow, cancellationToken);
+        }
+
+        // Estimated opening dates follow the earliest transaction, so history that arrives later counts.
+        await cards.ReviseEstimatedDatesAsync(cancellationToken);
         await rematcher.RematchAllAsync(cancellationToken);
 
         var run = new SyncRun(
@@ -180,8 +197,9 @@ public sealed class SyncService(
     }
 
     /// <summary>
-    /// Finds the feed account or records it as new. An account the service has never
-    /// seen waits in the queue; it is never dropped and never becomes a new card by itself.
+    /// Finds the feed account or records it as new. An account the service has never seen is
+    /// never dropped: it waits in the queue, unless it is a recognised card (see
+    /// <see cref="CardService.AutoTrackAsync"/>). A dismissed account stays dismissed.
     /// </summary>
     private async Task<FeedAccount> TrackAsync(
         string feedName,

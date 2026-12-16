@@ -5,15 +5,25 @@
 <h1>Review</h1>
 
 <Loader Ready="@(_items is not null)" Error="@_error">
-    @if (_accounts!.Count == 0 && _items!.Count == 0)
+    @if (_accounts!.Count == 0 && _items!.Count == 0 && _found.Count == 0)
     {
         <p class="empty">Nothing to review.</p>
+    }
+
+    @if (_found.Count > 0)
+    {
+        <h2>New cards (@_found.Count)</h2>
+        <p class="muted">Cards your bank connections showed. Each one is tracked already, so nothing here holds anything up. The feed does not say whose a card is, so tell Chitragupta; the opening date is only a guess until you confirm it.</p>
+        @foreach (var card in _found)
+        {
+            <NewCardNotice @key="card.Id" Card="card" People="_people!" OnChanged="LoadAsync" />
+        }
     }
 
     @if (_accounts.Count > 0)
     {
         <h2>New accounts (@_accounts.Count)</h2>
-        <p class="muted">Accounts your bank connections reported that are not tied to a card yet. For each one, say what it is: a card already in your list, a new card, or something to ignore. A four-digit number in brackets after a name is the last four digits of the account or card number. Until you decide, the account's transactions are kept so its credits can be matched the moment you do.</p>
+        <p class="muted">Accounts your bank connections reported that are not tied to a card yet; a card Chitragupta recognises is added by itself and shows above. For each one, say what it is: a card already in your list, a new card, or something to ignore. A four-digit number in brackets after a name is the last four digits of the account or card number. Until you decide, the account's transactions are kept so its credits can be matched the moment you do.</p>
         @if (NotCards.Count > 0)
         {
             <div class="actions" style="margin:0 0 12px">
@@ -95,6 +105,9 @@
     private string? _error;
     private bool _busy;
 
+    // Cards found in a feed that still want a person: an owner, or a date that is only a guess.
+    private IReadOnlyList<CardDto> _found = [];
+
     private IReadOnlyList<NewAccountDto> NotCards => _accounts!.Where(account => !account.LooksLikeCard).ToArray();
 
     protected override Task OnInitializedAsync() => LoadAsync();
@@ -106,6 +119,7 @@
             _products ??= await Api.GetAsync<IReadOnlyList<ProductDto>>("api/catalog/products");
             _people = await Api.GetAsync<IReadOnlyList<PersonDto>>("api/people");
             _cards = (await Api.GetAsync<IReadOnlyList<CardDto>>("api/cards")).Where(card => card.ClosedOn is null).ToArray();
+            _found = _cards.Where(card => card.NeedsOwner || card.OpenedOnEstimated).ToArray();
             _accounts = await Api.GetAsync<IReadOnlyList<NewAccountDto>>("api/accounts/new");
             _queue = await Api.GetAsync<ReviewQueueDto>("api/review/groups");
             _items = _queue.Groups.SelectMany(group => group.Items).ToArray();

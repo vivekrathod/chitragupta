@@ -63,9 +63,10 @@ internal sealed class SqliteTrackerStore(IDbContextFactory<TrackerDbContext> con
             db.Cards.Add(row = new CardRow { Id = card.Id });
         }
 
-        row.PersonId = card.PersonId;
+        row.PersonId = card.PersonId ?? Guid.Empty;
         row.LastFour = card.LastFour;
         row.OpenedOn = card.OpenedOn;
+        row.OpenedOnEstimated = card.OpenedOnEstimated;
         row.ClosedOn = card.ClosedOn;
         row.AnniversaryMonth = card.Anniversary.Month;
         row.AnniversaryDay = card.Anniversary.Day;
@@ -644,13 +645,14 @@ internal sealed class SqliteTrackerStore(IDbContextFactory<TrackerDbContext> con
 
     private static Card ToCard(CardRow row) => Card.Restore(
         row.Id,
-        row.PersonId,
+        row.PersonId == Guid.Empty ? null : row.PersonId,
         row.LastFour,
         row.OpenedOn,
         row.ClosedOn,
         new Anniversary(row.AnniversaryMonth, row.AnniversaryDay),
         row.AnnualFeeCents is null ? null : new Money(row.AnnualFeeCents.Value),
-        row.Products.Select(product => new ProductAssignment(product.ProductId, product.From)));
+        row.Products.Select(product => new ProductAssignment(product.ProductId, product.From)),
+        row.OpenedOnEstimated);
 
     private static FeedAccount ToFeedAccount(FeedAccountRow row) => FeedAccount.Restore(
         row.Id, row.Feed, row.ConnectionName, row.AccountId, row.Name, row.FirstSeenAt, row.Status, row.CardId);

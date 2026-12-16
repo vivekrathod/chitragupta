@@ -16,6 +16,18 @@
         var dollars = BenefitView.DollarsLeft(all);
         var everything = days is null && !Searching && Choices.BenefitStatus == BenefitView.AnyStatus;
     }
+    @* A card the feed found has no owner until somebody says. It is tracked and listed meanwhile. *@
+    @foreach (var card in _groups!.Select(group => group.Card).Where(card => card.NeedsOwner && card.ClosedOn is null))
+    {
+        <section class="card new-card" @key='("owner", card.Id)' aria-label="Needs an owner: @card.ProductName">
+            <div class="head">
+                <h3>@card.ProductName @(card.LastFour is null ? "" : $"···{card.LastFour}")</h3>
+                <span class="chip soon">needs owner</span>
+            </div>
+            <div class="muted">Found in your bank feed and tracked already. Whose card is it? Until you say, it is left out of anyone's 5/24 count.</div>
+            <OwnerPicker Card="card" People="_people" OnChanged="LoadAsync" />
+        </section>
+    }
     @if (_groups!.Count > 0 || _balances.Count > 0)
     {
         <div class="soon-tools">
@@ -134,6 +146,7 @@
 @code {
     private IReadOnlyList<CardPeriodsDto>? _groups;
     private IReadOnlyList<BalanceDto> _balances = [];
+    private IReadOnlyList<PersonDto> _people = [];
     private string? _error;
 
     // Cards folded or opened by hand while a search is showing; cleared when the search changes.
@@ -175,8 +188,10 @@
         {
             var balances = Api.GetAsync<BalancesDto>("api/balances");
             var groups = Api.GetAsync<IReadOnlyList<CardPeriodsDto>>("api/this-period");
-            await Task.WhenAll(balances, groups);
+            var people = Api.GetAsync<IReadOnlyList<PersonDto>>("api/people");
+            await Task.WhenAll(balances, groups, people);
             _balances = (await balances).Balances;
+            _people = await people;
             _groups = await groups;
             _error = null;
         }

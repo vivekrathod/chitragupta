@@ -14,11 +14,14 @@ public sealed record BenefitDto(
 
 /// <summary>
 /// A card of the household. <c>HasBenefits</c> is false when there is nothing recurring to track on it,
-/// which is what lets the benefit views leave such a card out.
+/// which is what lets the benefit views leave such a card out. A card the feed found has no owner until a
+/// person says: <c>NeedsOwner</c> is true, <c>PersonId</c> is null and <c>PersonName</c> reads
+/// <see cref="NoOwnerName"/>. <c>SuggestedOwnerId</c> is a guess to offer, never applied. While
+/// <c>OpenedOnEstimated</c> is true, <c>OpenedOn</c> is the first transaction the feed showed and not a date anybody gave.
 /// </summary>
 public sealed record CardDto(
     Guid Id,
-    Guid PersonId,
+    Guid? PersonId,
     string PersonName,
     string ProductId,
     string ProductName,
@@ -31,7 +34,15 @@ public sealed record CardDto(
     DateOnly NextFeeDate,
     string? PointsProgram,
     IReadOnlyList<string> LinkedAccounts,
-    bool HasBenefits = true);
+    bool HasBenefits = true,
+    bool NeedsOwner = false,
+    bool OpenedOnEstimated = false,
+    Guid? SuggestedOwnerId = null,
+    string? SuggestedOwnerReason = null)
+{
+    /// <summary>What the screens call whose a card is while nobody has said.</summary>
+    public const string NoOwnerName = "Needs owner";
+}
 
 /// <summary>
 /// One period of one benefit. <c>Basis</c> says which clock the benefit runs on, in the words the
@@ -171,7 +182,9 @@ public sealed record CatalogStatusDto(
     IReadOnlyList<string> Flags);
 
 /// <summary>The counts beside the navigation. <c>BalanceProblems</c> is the automatic balance checks that need a look.</summary>
-public sealed record SummaryDto(int ExpiringSoon, int ReviewItems, int NewAccounts, int SyncProblems, int BalanceProblems = 0);
+/// <param name="NewCards">Cards found in a feed that still need an owner or a confirmed opening date.</param>
+public sealed record SummaryDto(
+    int ExpiringSoon, int ReviewItems, int NewAccounts, int SyncProblems, int BalanceProblems = 0, int NewCards = 0);
 
 public sealed record ImportResultDto(int Received, int Changed);
 
@@ -256,9 +269,11 @@ public sealed record EmailSignInDto(string Url);
 
 /// <summary>
 /// Where each person stands on Chase's 5/24 rule, counted from the cards in the tracker.
-/// <c>Caveats</c> are the limits of the count, shown with it.
+/// <c>Caveats</c> are the limits of the count, shown with it. <c>NeedsOwnerCount</c> is the cards nobody has
+/// claimed yet: they belong to no one's count until somebody does.
 /// </summary>
-public sealed record FiveTwentyFourReportDto(DateOnly AsOf, IReadOnlyList<string> Caveats, IReadOnlyList<FiveTwentyFourDto> People);
+public sealed record FiveTwentyFourReportDto(
+    DateOnly AsOf, IReadOnlyList<string> Caveats, IReadOnlyList<FiveTwentyFourDto> People, int NeedsOwnerCount = 0);
 
 /// <summary>
 /// One person's 5/24 count. <c>NextEligibleOn</c> is the first day the count falls to 4 or fewer if no new

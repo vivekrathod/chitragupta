@@ -26,6 +26,12 @@ public sealed record CloseCardRequest(DateOnly On);
 
 public sealed record UpdateCardRequest(int AnniversaryMonth, int AnniversaryDay, decimal? AnnualFee);
 
+/// <summary>Says whose card it is. Allowed again later, to put right a wrong tap.</summary>
+public sealed record AssignOwnerRequest(Guid PersonId);
+
+/// <summary>Gives the day a card was opened. That ends its being an estimate.</summary>
+public sealed record SetOpenedOnRequest(DateOnly OpenedOn);
+
 /// <summary>Marks a period used by hand. No amount means everything that is left.</summary>
 public sealed record UsePeriodRequest(decimal? Amount, string? Note);
 

@@ -32,6 +32,31 @@ public class StoreTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_card_nobody_owns_yet_and_its_estimated_date_survive_a_round_trip()
+    {
+        var discovered = Card.Discovered(Guid.NewGuid(), "first", DateOnly.Parse("2026-11-03"), new Anniversary(11, 3), "1002");
+
+        await Store.SaveCardAsync(discovered, Ct);
+        var restored = await Store.FindCardAsync(discovered.Id, Ct);
+
+        Assert.NotNull(restored);
+        Assert.Null(restored.PersonId);
+        Assert.True(restored.NeedsOwner);
+        Assert.True(restored.OpenedOnEstimated);
+
+        // Saying whose it is, and confirming the date, are stored the same way.
+        var person = Guid.NewGuid();
+        restored.AssignOwner(person);
+        restored.ConfirmOpenedOn();
+        await Store.SaveCardAsync(restored, Ct);
+        var owned = await Store.FindCardAsync(discovered.Id, Ct);
+
+        Assert.NotNull(owned);
+        Assert.Equal((person, false), (owned.PersonId, owned.OpenedOnEstimated));
+        Assert.Equal(DateOnly.Parse("2026-11-03"), Assert.Single(owned.Products).From);
+    }
+
+    [Fact]
     public async Task A_card_comes_back_with_its_product_history_and_fee()
     {
         var card = new Card(Guid.NewGuid(), Guid.NewGuid(), "first", DateOnly.Parse("2024-02-29"), new Anniversary(2, 29), "0042");

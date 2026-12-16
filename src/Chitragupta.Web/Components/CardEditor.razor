@@ -6,12 +6,17 @@
         <span class="muted">@Card.PersonName</span>
     </div>
     <div class="muted">
-        Opened @Format.LongDay(Card.OpenedOn) · cardmember year starts @Format.Month(Card.AnniversaryMonth) @Card.AnniversaryDay · fee @Format.Money(Card.AnnualFee)
+        Opened @Format.LongDay(Card.OpenedOn)@(Card.OpenedOnEstimated ? " (estimated from the first transaction)" : "") · cardmember year starts @Format.Month(Card.AnniversaryMonth) @Card.AnniversaryDay · fee @Format.Money(Card.AnnualFee)
         @if (Card.ClosedOn is not null)
         {
             <span> · closed @Format.LongDay(Card.ClosedOn.Value)</span>
         }
     </div>
+    @if (Card.NeedsOwner)
+    {
+        <label>Whose card is it?</label>
+        <OwnerPicker Card="Card" People="People" OnChanged="OnChanged" />
+    }
     <div class="muted">
         @(Card.LinkedAccounts.Count == 0 ? "Not linked to the feed" : "Linked: " + string.Join("; ", Card.LinkedAccounts))
     </div>
@@ -46,6 +51,16 @@
             <div><label>Annual fee ($)</label><input type="number" min="0" step="1" @bind="_fee" /></div>
             <div><button disabled="@_busy" @onclick="SaveAsync">Save</button></div>
         </div>
+
+        <h2>Opened on</h2>
+        <div class="fields">
+            <div><label>Date opened</label><input type="date" @bind="_openedOn" /></div>
+            <div><button disabled="@(_busy || _openedOn is null || (_openedOn == Card.OpenedOn && !Card.OpenedOnEstimated))" @onclick="SetOpenedAsync">@(Card.OpenedOnEstimated && _openedOn == Card.OpenedOn ? "Confirm this date" : "Save date")</button></div>
+        </div>
+        @if (Card.OpenedOnEstimated)
+        {
+            <div class="muted">This date is an estimate from the first transaction the feed showed. Saving it, changed or not, makes it yours.</div>
+        }
 
         <h2>Import a statement (CSV export from the issuer)</h2>
         <InputFile OnChange="UploadAsync" accept=".csv,text/csv" disabled="@_busy" />
@@ -97,8 +112,11 @@
     private string? _newProductId;
     private DateOnly? _changedOn;
     private DateOnly? _closedOn;
+    private DateOnly? _openedOn;
 
     [Parameter, EditorRequired] public CardDto Card { get; set; } = null!;
+
+    [Parameter] public IReadOnlyList<PersonDto> People { get; set; } = [];
 
     [Parameter, EditorRequired] public IReadOnlyList<ProductDto> Products { get; set; } = [];
 
@@ -109,7 +127,15 @@
         _month = Card.AnniversaryMonth;
         _day = Card.AnniversaryDay;
         _fee = Card.AnnualFee;
+        _openedOn = Card.OpenedOn;
     }
+
+    // Saving an estimated date as it stands confirms it; a changed date replaces it.
+    private Task SetOpenedAsync() => RunAsync(
+        () => _openedOn == Card.OpenedOn
+            ? Api.PostAsync($"api/cards/{Card.Id}/confirm-opened")
+            : Api.PostAsync($"api/cards/{Card.Id}/opened-on", new SetOpenedOnRequest(_openedOn!.Value)),
+        "Saved.");
 
     private Task SaveAsync() => RunAsync(
         () => Api.PutAsync($"api/cards/{Card.Id}", new UpdateCardRequest(_month, _day, _fee)), "Saved.");

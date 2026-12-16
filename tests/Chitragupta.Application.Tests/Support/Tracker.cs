@@ -71,7 +71,13 @@ internal sealed class Tracker : IAsyncDisposable
 
     public BalanceService Balances => Get<BalanceService>();
 
-    public static async Task<Tracker> StartAsync(string now = "2026-11-25 10:00", int pollMinutes = 0, string? poolAccount = null, bool useBuiltInCatalog = false)
+    /// <param name="autoTrack">
+    /// Whether a new account that is a recognised card becomes a card by itself, as in the shipped
+    /// settings. Off by default here: most tests set up a card by hand, through the account queue and
+    /// <see cref="CardAsync"/>, which is the flow an unrecognised or ambiguous account still takes.
+    /// </param>
+    public static async Task<Tracker> StartAsync(
+        string now = "2026-11-25 10:00", int pollMinutes = 0, string? poolAccount = null, bool useBuiltInCatalog = false, bool autoTrack = false)
     {
         var folder = Path.Combine(Path.GetTempPath(), "tracker-tests", Guid.NewGuid().ToString("N"));
         var clock = new FakeClock();
@@ -82,7 +88,13 @@ internal sealed class Tracker : IAsyncDisposable
 
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddTracker(new TrackerOptions { DataDirectory = folder, SimpleFin = { PollIntervalMinutes = pollMinutes }, Udaan = { PoolAccount = poolAccount } });
+        services.AddTracker(new TrackerOptions
+        {
+            DataDirectory = folder,
+            AutoTrackCards = autoTrack,
+            SimpleFin = { PollIntervalMinutes = pollMinutes },
+            Udaan = { PoolAccount = poolAccount },
+        });
         services.Replace(ServiceDescriptor.Singleton<IClock>(clock));
         services.Replace(ServiceDescriptor.Singleton<ITransactionFeed>(feed));
         services.Replace(ServiceDescriptor.Singleton<INotifier>(notifier));

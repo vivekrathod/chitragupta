@@ -24,6 +24,10 @@
                 </span>
             </span>
             <span class="fold-side">
+                @if (Card.NeedsOwner)
+                {
+                    <span class="chip soon">needs owner</span>
+                }
                 @if (BenefitView.DollarsLeft(_left) is > 0 and var dollars)
                 {
                     <span class="soon-card-total">@Format.Money(dollars) left</span>

@@ -20,7 +20,7 @@ are marked used with one tap.
   everything current; by card or by category, to use or used. Each card's fee and Chase 5/24 are here too.
 - **Value**: benefits used this cardmember year against the annual fee.
 - **Points**: miles and points per person and program, how old each reading is, and when they lapse.
-- **Review**: new feed accounts waiting to be confirmed as cards, and credits the matcher could not settle.
+- **Review**: cards the feed found that want an owner or a confirmed opening date, feed accounts that are not a card Chitragupta recognises, and credits the matcher could not settle.
 - **Sync**: last successful sync per institution, and a rationed "sync now".
 - **Manage**: people, cards, statement imports, product changes.
 
@@ -61,12 +61,25 @@ configuration, not in the database, not in logs, and error messages never quote 
 ### First run
 
 1. **Manage**: add the people in the household.
-2. **Review**: every account the feed reports waits here. Confirm the cards (the product
-   is suggested from the account name, the anniversary from the last annual fee charge
-   when one is in the data) and dismiss everything else. Dismissing removes the
-   account's stored transactions and hides it for good. An account that can only be
-   one of the cards already entered is linked to it by the sync and never waits; one
-   that could be two cards, or is named after the cardholder only, needs a person.
+2. **Let the first sync run.** The list of cards is built from what the feeds show. An account
+   whose name gives a card product ("Business Platinum Card (1002)") becomes a tracked card
+   at once, and its stored credits are counted. Nobody has to list their cards first.
+   - **Whose card is it?** The feed does not say, and one bank connection holds cards of
+     several people, so the card starts with *no owner* and says "needs owner" on Benefits and
+     Review. One tap on a person's name answers it. When one person already holds that product
+     and one is left, the other is offered first and marked "probably"; it is never chosen for
+     you. A card with no owner is tracked and its benefits are listed, but it is left out of every
+     person's Chase 5/24 count (which says how many are waiting).
+   - **When was it opened?** Until you say, the opening date is the first transaction the feed
+     showed on the account, marked as an estimate ("Opened date estimated from the first
+     transaction on …") on Review and Manage until you set or confirm it. The cardmember year
+     starts on the day the annual fee last posted when the data has one, otherwise on that
+     date. Older history, such as a CSV export, moves an estimated date earlier.
+   - **Everything else waits in Review**, as before: checking and savings, an account that
+     names no product, one that could be two cards you already have. Confirm those as cards or
+     dismiss them. Dismissing removes the account's stored transactions and hides it for good,
+     and a dismissed account is never turned into a card. An account that can only be one
+     of the cards already entered is linked to it by the sync, not added again.
 3. For a card whose issuer is not connected in the Bridge, add it under **Manage** and
    mark its benefits by hand, or import the issuer's CSV export there.
 4. To reach back further than the feed does (about 90 days), import CSV exports per card.
@@ -198,6 +211,7 @@ Everything is under the `Chitragupta` section (`Chitragupta__Name` as an environ
 | `DataDirectory` | `data` | `tracker.db` and `backups/` (one copy a day, seven kept) |
 | `TimeZone` | `America/New_York` | Periods, "today" and the schedule follow it |
 | `TrackingStart` | one year back | Nothing before this date is tracked |
+| `AutoTrackCards` | `true` | A new feed account that is a recognised card product becomes a tracked card without an owner; `false` sends every new account to Review as before |
 | `Catalog:RefreshDays` | `7` | Days between downloads of the catalog's source; `0` never downloads |
 | `Catalog:SourceUrl` | the community dataset | Where the catalog's source is downloaded from |
 | `CatalogPath` | none | A catalog file to use exactly as it is: no refresh, no corrections |

@@ -16,11 +16,17 @@ internal sealed class CardRow
 {
     public Guid Id { get; set; }
 
+    /// <summary>
+    /// Whose card it is. <see cref="Guid.Empty"/> while nobody has said: the column predates cards that
+    /// the feed finds, and making it nullable would rebuild a table other tables hang from.
+    /// </summary>
     public Guid PersonId { get; set; }
 
     public string? LastFour { get; set; }
 
     public DateOnly OpenedOn { get; set; }
+
+    public bool OpenedOnEstimated { get; set; }
 
     public DateOnly? ClosedOn { get; set; }
 

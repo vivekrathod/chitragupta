@@ -46,7 +46,7 @@
                                                         Opened @Format.LongDay(card.OpenedOn) · counts until @Format.LongDay(card.DropsOffOn.AddDays(-1))
                                                         @if (card.ApproxOpenDate)
                                                         {
-                                                            <span class="chip" title="Jan 1 is often a placeholder. Check the real open date on the card's first statement.">approx. date</span>
+                                                            <span class="chip" title="Jan 1 is often a placeholder, and a date estimated from the first transaction is never earlier than the real one. Check the real open date on the card's first statement, then set it under Manage.">approx. date</span>
                                                         }
                                                         @if (card.ClosedOn is not null)
                                                         {
@@ -73,6 +73,10 @@
                             }
                         </section>
                     }
+                @if (report.NeedsOwnerCount > 0)
+                {
+                    <p class="muted"><span class="chip soon">needs owner</span> @(report.NeedsOwnerCount == 1 ? "1 card is" : $"{report.NeedsOwnerCount} cards are") not counted for anyone until you say whose @(report.NeedsOwnerCount == 1 ? "it is" : "they are"). Say so on Benefits or Review.</p>
+                }
                 @foreach (var caveat in report.Caveats)
                 {
                     <p class="muted five24-help">@caveat</p>
